@@ -187,13 +187,24 @@ def _verify_sparkle_metrics(rgb_roi: np.ndarray, gray_roi: np.ndarray, lx: int, 
         ),
     )
 
-    # Achromatic (white/grey overlay) check: Google Gemini's sparkle has near-zero color delta
-    # relative to its surrounding ring (R, G, B all shift equally toward 255).
+    # Physically exact monochrome overlay check:
+    # A white sparkle blended over ANY color (even bright sunset/rainbow) pushes ALL RGB
+    # channels upward toward 255 (never spikes one channel like orange/blue art).
     fg_rgb = np.median(cpatch[core], axis=0)
     bg_rgb = np.median(cpatch[ring], axis=0)
     delta_rgb = fg_rgb - bg_rgb
-    spread = float(np.max(delta_rgb) - np.min(delta_rgb))
-    achromatic = float(np.clip(1.0 - spread / max(24.0, contrast * 0.9), 0.0, 1.0))
+    is_light = fg_lum >= bg_lum
+    if is_light:
+        # Channels should shift toward 255 without dropping sharply; saturation should not jump
+        min_d = float(np.min(delta_rgb))
+        sat_fg = float(np.max(fg_rgb) - np.min(fg_rgb)) / max(1.0, float(np.max(fg_rgb)))
+        sat_bg = float(np.max(bg_rgb) - np.min(bg_rgb)) / max(1.0, float(np.max(bg_rgb)))
+        sign_ok = float(np.clip((min_d + 12.0) / 14.0, 0.0, 1.0))
+        sat_ok = float(np.clip(1.0 - max(0.0, sat_fg - sat_bg - 0.06) / 0.35, 0.0, 1.0))
+        achromatic = sign_ok * sat_ok
+    else:
+        max_d = float(np.max(delta_rgb))
+        achromatic = float(np.clip((12.0 - max_d) / 14.0, 0.0, 1.0))
     return contrast, sym, achromatic
 
 

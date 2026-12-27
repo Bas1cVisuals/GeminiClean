@@ -363,9 +363,20 @@
     const dR = med(fgR) - med(bgR);
     const dG = med(fgG) - med(bgG);
     const dB = med(fgB) - med(bgB);
-    const spread = Math.max(dR, dG, dB) - Math.min(dR, dG, dB);
-    const achromatic = Math.max(0, Math.min(1, 1 - spread / Math.max(24, contrast * 0.9)));
     const polarity = diff >= 0 ? "light" : "dark";
+    let achromatic = 1;
+    if (polarity === "light") {
+      const minD = Math.min(dR, dG, dB);
+      const fm = [med(fgR), med(fgG), med(fgB)], bm = [med(bgR), med(bgG), med(bgB)];
+      const satF = (Math.max(...fm) - Math.min(...fm)) / Math.max(1, Math.max(...fm));
+      const satB = (Math.max(...bm) - Math.min(...bm)) / Math.max(1, Math.max(...bm));
+      const signOk = Math.max(0, Math.min(1, (minD + 12) / 14));
+      const satOk = Math.max(0, Math.min(1, 1 - Math.max(0, satF - satB - 0.06) / 0.35));
+      achromatic = signOk * satOk;
+    } else {
+      const maxD = Math.max(dR, dG, dB);
+      achromatic = Math.max(0, Math.min(1, (12 - maxD) / 14));
+    }
     const alpha = Math.max(0.12, Math.min(0.90, polarity === "light"
       ? diff / Math.max(20, 255 - bL)
       : (-diff) / Math.max(20, bL)));
