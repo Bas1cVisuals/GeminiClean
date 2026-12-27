@@ -10,7 +10,7 @@
   <meta property="og:description" content="Calibrated Reverse Alpha-Blending (0.09 mean error on real 2K Gemini images), adaptive studio UI, batch ZIP export &amp; deep C2PA/XMP/EXIF stripping." />
   <meta property="og:image" content="screenshots/01-split-compare.png" />
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
-  <link rel="stylesheet" href="assets/styles.css?v=6" />
+  <link rel="stylesheet" href="assets/styles.css?v=7" />
 </head>
 <body>
   <div class="glow"></div>
@@ -88,7 +88,7 @@
               <div class="dropzone" id="dropZone">
                 <img src="assets/icon.svg" alt="" width="56" height="56" style="opacity:.94;" />
                 <h3>Drop Gemini / AI Images Here (or tap to pick)</h3>
-                <p>PNG · JPG · WEBP · BMP · AVIF — auto-detects calibrated 48px, 96px &amp; resized corner sparkles and chops C2PA, JUMBF, XMP, EXIF &amp; PNG AI metadata locally.</p>
+                <p>PNG · JPG · JFIF · WEBP · AVIF · TIFF · BMP · GIF · ICO · SVG — dynamic LSQ alpha remover &amp; deep C2PA, JUMBF, XMP, EXIF stripping locally.</p>
               </div>
 
               <div class="canvas-wrap" id="viewerWrap" hidden>
@@ -299,8 +299,34 @@
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <!-- Floating Royal-Purple Support Popup Card -->
+  <aside class="sup-pop" id="supportPopup" hidden aria-label="Support AI Meta Chopper">
+    <button type="button" class="sup-pop-x" id="supPopClose" aria-label="Dismiss">×</button>
+    <div class="sup-pop-head">
+      <div class="sup-pop-cup" aria-hidden="true">☕</div>
+      <div>
+        <h3>Enjoying the tool?</h3>
+        <p>Help keep it free &amp; open source</p>
+      </div>
+    </div>
+    <p class="sup-pop-body">
+      This tool is 100% free. If it saved you time, consider buying me a coffee via <strong>Patreon</strong> or a quick <strong>UPI</strong> donation — it helps cover maintenance costs and future features!
+    </p>
+    <a id="supPopPatreon" href="https://www.patreon.com/RiteshBera" target="_blank" rel="noopener noreferrer" class="sup-btn sup-btn-patreon">
+      ♥ Support on Patreon
+    </a>
+    <a id="supPopUpi" href="donate.html" class="sup-btn sup-btn-upi">
+      ⚡ Donate via UPI (India)
+    </a>
+    <div class="sup-pop-id" id="supPopIdRow">
+      <span id="supPopIdText">riteshbera@kotakbank</span>
+      <button type="button" id="supPopCopy">Copy</button>
+    </div>
+    <button type="button" class="sup-pop-no" id="supPopNo">No thanks</button>
+  </aside>
+
   <script src="assets/ads-config.js?v=6"></script>
-  <script src="assets/engine.js?v=7"></script>
-  <script src="assets/app.js?v=6"></script>
+  <script src="assets/engine.js?v=8"></script>
+  <script src="assets/app.js?v=7"></script>
 </body>
 </html>

@@ -387,7 +387,7 @@ def save_clean_image(
     if keep_icc and source_icc:
         save_kwargs["icc_profile"] = source_icc
 
-    if ext in ("jpg", "jpeg"):
+    if ext in ("jpg", "jpeg", "jfif"):
         if clean.mode != "RGB":
             clean = clean.convert("RGB")
         save_kwargs.update({"quality": int(max(60, min(100, jpeg_quality))), "subsampling": 0, "optimize": True})
@@ -395,6 +395,9 @@ def save_clean_image(
     elif ext == "webp":
         save_kwargs.update({"quality": int(max(60, min(100, jpeg_quality))), "method": 6})
         fmt = "WEBP"
+    elif ext == "avif":
+        save_kwargs.update({"quality": int(max(50, min(100, jpeg_quality)))})
+        fmt = "AVIF"
     elif ext == "bmp":
         if clean.mode == "RGBA":
             clean = clean.convert("RGB")

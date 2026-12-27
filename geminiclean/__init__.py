@@ -2,7 +2,7 @@
 
 APP_NAME = "AI Meta Chopper"
 APP_SLUG = "AI-Meta-Chopper"
-APP_VERSION = "0.2.1-alpha"
+APP_VERSION = "0.2.2-alpha"
 APP_SUBTITLE = "Gemini Sparkle Remover & Deep AI Metadata / EXIF / C2PA Cleaner"
 APP_REPO = "Bas1cVisuals/GeminiClean"
 APP_AUTHOR = "BAS1C VISUALS"

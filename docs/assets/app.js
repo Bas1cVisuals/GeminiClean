@@ -161,9 +161,9 @@
   }
 
   async function handleFiles(fileList) {
-    const valid = Array.from(fileList || []).filter((f) => /\.(png|jpe?g|webp|bmp|gif|avif)$/i.test(f.name) || (f.type && f.type.startsWith("image/")));
+    const valid = Array.from(fileList || []).filter((f) => /\.(png|jpe?g|jfif|webp|bmp|gif|avif|heic|heif|tiff?|ico|svg)$/i.test(f.name) || (f.type && f.type.startsWith("image/")));
     if (!valid.length) {
-      toast("Please choose PNG, JPG, WEBP, BMP, or AVIF images.");
+      toast("Please choose PNG, JPG, JFIF, WEBP, AVIF, TIFF, BMP, GIF, ICO, or SVG images.");
       return;
     }
     let added = 0;
@@ -458,6 +458,7 @@
     const outName = cleanFileName(it.name, ext);
     triggerDownload(blob, outName);
     toast(`Saved ${outName} — 0 AI metadata tags`);
+    if (window.showSupportPopupOnce) window.showSupportPopupOnce();
   });
 
   $("btnDownloadAll").addEventListener("click", async () => {
@@ -649,4 +650,33 @@
   }
 
   syncAdaptiveUI();
+
+  // Floating Support Popup controller (shows after first save or 16s, once per session)
+  const supPop = $("supportPopup");
+  if (supPop) {
+    const upiId = (sup.upiId || "riteshbera@kotakbank").trim();
+    if (sup.patreon) $("supPopPatreon").href = sup.patreon;
+    $("supPopIdText").textContent = upiId;
+    $("supPopIdRow").hidden = !upiId;
+
+    const dismiss = () => {
+      supPop.hidden = true;
+      try { sessionStorage.setItem("amc_sup_dismissed", "1"); } catch {}
+    };
+    $("supPopClose").addEventListener("click", dismiss);
+    $("supPopNo").addEventListener("click", dismiss);
+    $("supPopCopy").addEventListener("click", () => {
+      navigator.clipboard?.writeText(upiId).then(() => {
+        $("supPopCopy").textContent = "Copied!";
+        toast(`Copied ${upiId}`);
+        setTimeout(() => { $("supPopCopy").textContent = "Copy"; }, 1800);
+      }).catch(() => toast(upiId));
+    });
+
+    window.showSupportPopupOnce = () => {
+      try { if (sessionStorage.getItem("amc_sup_dismissed") === "1") return; } catch {}
+      supPop.hidden = false;
+    };
+    setTimeout(() => { window.showSupportPopupOnce(); }, 16000);
+  }
 })();

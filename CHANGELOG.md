@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.2-alpha (Support Popup, LSQ Alpha & Multi-Format Pack) — 2026-12-27
+
+- **Royal-Purple Floating Support Popup Card (Web + Desktop)** — Coffee-cup card matching modern creator utilities with coral **Support on Patreon**, emerald **Donate via UPI (India)** (linking directly to `donate.html` QR page), inline `riteshbera@kotakbank` copy pill, and non-intrusive **"No thanks"** dismiss (once per session after first save or 16s on web).
+- **Dynamic LSQ Alpha-Channel Remover (`detector.py` + `remover.py` + `engine.js` v8)** — Added weighted **least-squares alpha regression** over a 2D background-plane fit for gradients/uneven shadows, grain-preserving **breather edge feather**, and expanded multi-scale sweeps (`24–128 px`) for any image resolution.
+- **Expanded Image Format Support** — Added native **`AVIF`**, **`JFIF`**, **`ICO`**, **`GIF`** (static frame), and optional **`HEIC/HEIF`** input support (plus **`AVIF`** clean export!) alongside `PNG`, `JPEG`, `WEBP`, `TIFF`, and `BMP`. Web Studio now accepts `SVG` as well.
+
 ## v0.2.1-alpha (Dual-Channel Detector & Edge-Safe Removal Fix) — 2026-12-27
 
 - **Fixed false-positive corner lock on busy artwork / paper cutouts** (e.g. dark leaves vs bright cream edges turning neon cyan under reverse alpha-blending).

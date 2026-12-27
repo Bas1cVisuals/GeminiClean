@@ -1,6 +1,6 @@
 ; AI Meta Chopper Inno Setup 6 Installer Script
 #define MyAppName "AI Meta Chopper"
-#define MyAppVersion "0.2.1-alpha"
+#define MyAppVersion "0.2.2-alpha"
 #define MyAppPublisher "BAS1C VISUALS"
 #define MyAppURL "https://github.com/Bas1cVisuals/GeminiClean"
 #define MyAppExeName "AI-Meta-Chopper.exe"

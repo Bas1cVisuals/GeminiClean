@@ -12,7 +12,16 @@ from PIL import Image, ImageOps
 from geminiclean.metadata import MetadataReport, inspect_metadata, save_clean_image
 from geminiclean.remover import RemoveOptions, RemoveResult, remove_watermark
 
-SUPPORTED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
+SUPPORTED_EXTENSIONS = {
+    ".png", ".jpg", ".jpeg", ".jfif", ".webp", ".avif",
+    ".bmp", ".tif", ".tiff", ".ico", ".gif", ".heic", ".heif",
+}
+
+try:
+    import pillow_heif  # type: ignore[import-not-found]
+    pillow_heif.register_heif_opener()
+except Exception:
+    pass
 
 
 @dataclass
@@ -63,7 +72,11 @@ def compose_pil(rgb: np.ndarray, alpha_channel: Optional[np.ndarray]) -> Image.I
 
 def unique_output_path(input_path: Path, output_dir: Path, suffix: str = "_clean", out_ext: str = "") -> Path:
     ext = out_ext.strip().lstrip(".").lower() if out_ext else input_path.suffix.lstrip(".").lower()
-    if ext not in ("png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff"):
+    if ext == "jpeg":
+        ext = "jpg"
+    if ext == "jfif":
+        ext = "jpg"
+    if ext not in ("png", "jpg", "webp", "avif", "bmp", "tif", "tiff"):
         ext = "png"
     clean_suffix = suffix if suffix else "_clean"
     candidate = output_dir / f"{input_path.stem}{clean_suffix}.{ext}"

@@ -88,88 +88,114 @@ CORNER_TIPS = {
 
 
 class SupportDialog(QDialog):
-    """Clean support dialog with Patreon, GitHub Sponsors & optional UPI (India)."""
+    """Sleek royal-purple support popup matching the web coffee card (Patreon + UPI + QR page)."""
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.setWindowTitle(f"Support {APP_NAME}")
-        self.setFixedWidth(440)
+        self.setFixedWidth(404)
+        self.setStyleSheet("""
+            QDialog {
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #2B2768, stop:0.62 #4A1F8C, stop:1 #6119A3);
+                border: 1px solid rgba(255,255,255,0.16);
+                border-radius: 16px;
+            }
+            QLabel { color: #F4F5FB; background: transparent; }
+        """)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(18, 18, 18, 18)
+        lay.setContentsMargins(24, 22, 24, 18)
         lay.setSpacing(12)
 
-        hdr = QLabel(f"Keep {APP_NAME} 100% Free & Offline")
-        hdr.setStyleSheet("font-size:16px; font-weight:700; color:#F2F5FA;")
-        lay.addWidget(hdr)
+        top = QHBoxLayout()
+        top.setSpacing(12)
+        cup = QLabel("☕")
+        cup.setStyleSheet("font-size: 32px;")
+        top.addWidget(cup)
+        tcol = QVBoxLayout()
+        tcol.setSpacing(1)
+        hdr = QLabel("Enjoying the tool?")
+        hdr.setStyleSheet("font-size: 19px; font-weight: 800; color: #FFFFFF;")
+        subh = QLabel("Help keep it free & open source")
+        subh.setStyleSheet("font-size: 12.5px; color: #D4C8F2;")
+        tcol.addWidget(hdr)
+        tcol.addWidget(subh)
+        top.addLayout(tcol, 1)
+        lay.addLayout(top)
 
-        sub = QLabel(
-            "Built independently by BAS1C VISUALS (Ritesh Bera). "
-            "Your support funds the upcoming Video & GIF (MP4, WEBM, MOV, GIF) frame-by-frame chopper."
+        body = QLabel(
+            "This tool is 100% free. If it saved you time, consider buying me a coffee via "
+            "<b>Patreon</b> or a quick <b>UPI</b> donation — it helps cover maintenance costs "
+            "and the upcoming Video &amp; GIF build!"
         )
-        sub.setWordWrap(True)
-        sub.setObjectName("muted")
-        lay.addWidget(sub)
+        body.setWordWrap(True)
+        body.setStyleSheet("font-size: 13px; color: #EAE4F8; line-height: 1.45;")
+        lay.addWidget(body)
 
-        btn_p = QPushButton("  Support on Patreon (RiteshBera)")
-        btn_p.setObjectName("supportBtn")
-        btn_p.setIcon(make_svg_icon("heart", "#F0A6CB", 15))
-        btn_p.setMinimumHeight(38)
+        btn_p = QPushButton("♥  Support on Patreon")
+        btn_p.setMinimumHeight(44)
+        btn_p.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_p.setStyleSheet("""
+            QPushButton {
+                background-color: #FF5A5F; color: #FFFFFF; border: none;
+                border-radius: 12px; font-size: 14.5px; font-weight: 800;
+            }
+            QPushButton:hover { background-color: #FF7075; }
+        """)
         btn_p.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(SUPPORT_PATREON)))
         lay.addWidget(btn_p)
 
-        btn_g = QPushButton("  Sponsor @Bas1cVisuals on GitHub")
-        btn_g.setMinimumHeight(38)
-        btn_g.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(SUPPORT_SPONSORS)))
-        lay.addWidget(btn_g)
-
-        upi_card = QFrame()
-        upi_card.setObjectName("card")
-        ul = QVBoxLayout(upi_card)
-        ul.setContentsMargins(12, 10, 12, 10)
-        ul.setSpacing(7)
-
-        ut = QLabel("UPI SUPPORT (INDIA)")
-        ut.setObjectName("eyebrow")
-        ul.addWidget(ut)
-
         upi_id = SUPPORT_UPI_ID.strip()
+        btn_u = QPushButton("⚡  Donate via UPI (India)")
+        btn_u.setMinimumHeight(44)
+        btn_u.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_u.setStyleSheet("""
+            QPushButton {
+                background-color: #0E9F57; color: #FFFFFF; border: none;
+                border-radius: 12px; font-size: 14.5px; font-weight: 800;
+            }
+            QPushButton:hover { background-color: #12B564; }
+        """)
+        btn_u.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://bas1cvisuals.github.io/GeminiClean/donate.html")))
+        lay.addWidget(btn_u)
+
         if upi_id:
-            id_lbl = QLabel(f"UPI ID: {upi_id}")
-            id_lbl.setStyleSheet("font-size:13px; font-weight:700; color:#7CE6BA;")
+            pill = QFrame()
+            pill.setStyleSheet("QFrame { background: rgba(14,16,24,0.42); border: 1px solid rgba(255,255,255,0.18); border-radius: 10px; }")
+            pl = QHBoxLayout(pill)
+            pl.setContentsMargins(11, 7, 8, 7)
+            pl.setSpacing(8)
+            id_lbl = QLabel(f"UPI: <b>{upi_id}</b>")
+            id_lbl.setStyleSheet("font-size: 12px; color: #D7FBE8;")
             id_lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            ul.addWidget(id_lbl)
-
-            row = QHBoxLayout()
+            pl.addWidget(id_lbl, 1)
             params = urllib.parse.urlencode({"pa": upi_id, "pn": SUPPORT_UPI_NAME, "cu": "INR"})
-            btn_open = QPushButton("Open UPI App")
-            btn_open.setObjectName("successBtn")
-            btn_open.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(f"upi://pay?{params}")))
-            btn_copy = QPushButton("Copy UPI ID")
+            btn_app = QPushButton("App")
+            btn_app.setStyleSheet("QPushButton { background: rgba(14,159,87,0.38); border: 1px solid rgba(110,231,183,0.45); border-radius: 7px; padding: 4px 10px; color: #FFFFFF; font-size: 11.5px; font-weight: 700; }")
+            btn_app.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(f"upi://pay?{params}")))
+            btn_copy = QPushButton("Copy")
+            btn_copy.setStyleSheet("QPushButton { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.22); border-radius: 7px; padding: 4px 10px; color: #FFFFFF; font-size: 11.5px; font-weight: 700; }")
             btn_copy.clicked.connect(lambda: self._copy_upi(upi_id, btn_copy))
-            row.addWidget(btn_open, 1)
-            row.addWidget(btn_copy, 1)
-            ul.addLayout(row)
-        else:
-            note = QLabel(
-                "UPI ID not configured in this build yet. "
-                "To enable one-click UPI payments (GPay / PhonePe / Paytm), set "
-                "SUPPORT_UPI_ID in geminiclean/__init__.py."
-            )
-            note.setWordWrap(True)
-            note.setObjectName("muted")
-            ul.addWidget(note)
+            pl.addWidget(btn_app)
+            pl.addWidget(btn_copy)
+            lay.addWidget(pill)
 
-        lay.addWidget(upi_card)
-
-        close_btn = QPushButton("Close")
-        close_btn.clicked.connect(self.accept)
-        lay.addWidget(close_btn, alignment=Qt.AlignmentFlag.AlignRight)
+        foot_row = QHBoxLayout()
+        btn_gh = QPushButton("GitHub Sponsors")
+        btn_gh.setStyleSheet("QPushButton { background: transparent; border: none; color: #D6CCF5; font-size: 12px; font-weight: 600; } QPushButton:hover { color: #FFFFFF; }")
+        btn_gh.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(SUPPORT_SPONSORS)))
+        btn_no = QPushButton("No thanks")
+        btn_no.setStyleSheet("QPushButton { background: transparent; border: none; color: #B8A5DF; font-size: 12.5px; font-weight: 600; } QPushButton:hover { color: #FFFFFF; }")
+        btn_no.clicked.connect(self.accept)
+        foot_row.addWidget(btn_gh)
+        foot_row.addStretch()
+        foot_row.addWidget(btn_no)
+        lay.addLayout(foot_row)
 
     @staticmethod
     def _copy_upi(upi_id: str, btn: QPushButton) -> None:
         QApplication.clipboard().setText(upi_id)
         btn.setText("Copied!")
-        QTimer.singleShot(1800, lambda: btn.setText("Copy UPI ID"))
+        QTimer.singleShot(1800, lambda: btn.setText("Copy"))
 
 
 class BatchWorker(QThread):
@@ -667,6 +693,7 @@ class MainWindow(QMainWindow):
         self.cmb_fmt.addItem("PNG (Lossless)", "png")
         self.cmb_fmt.addItem("JPEG (High Quality)", "jpg")
         self.cmb_fmt.addItem("WEBP", "webp")
+        self.cmb_fmt.addItem("AVIF (Modern)", "avif")
         self.cmb_fmt.currentIndexChanged.connect(self._sync_adaptive_ui)
         self.txt_suffix = QLineEdit("_chopped")
         self.txt_suffix.setPlaceholderText("_chopped")
@@ -835,11 +862,11 @@ class MainWindow(QMainWindow):
 
         # Adaptive Quality slider based on Export Format
         ext = self._effective_ext()
-        lossy = ext in ("jpg", "jpeg", "webp")
+        lossy = ext in ("jpg", "jpeg", "jfif", "webp", "avif")
         self.sld_qual.setEnabled(lossy)
         self.lbl_qual.setEnabled(lossy)
         self.lbl_qual_name.setEnabled(lossy)
-        self.lbl_qual_name.setText("JPEG / WEBP Quality" if lossy else "Quality (lossless format)")
+        self.lbl_qual_name.setText("JPEG / WEBP / AVIF Quality" if lossy else "Quality (lossless format)")
 
         # ICC checkbox depends on strip metadata
         self.chk_icc.setEnabled(self.chk_strip.isChecked())
@@ -874,7 +901,7 @@ class MainWindow(QMainWindow):
             self,
             "Select Images",
             str(Path.home() / "Pictures"),
-            "Images (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff)",
+            "Images (*.png *.jpg *.jpeg *.jfif *.webp *.avif *.bmp *.tif *.tiff *.ico *.gif *.heic *.heif)",
         )
         if files:
             self.add_paths(files)

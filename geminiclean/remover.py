@@ -59,9 +59,13 @@ def _reverse_alpha_blend(
     recovered = (patch - alpha * logo_color) / denom
     recovered = np.clip(recovered, 0.0, 255.0)
 
-    # Blend smoothly only where sparkle mask > 0
-    blend_w = np.clip(mask * 1.15, 0.0, 1.0)[:, :, None]
-    out[y:y2, x:x2] = np.clip(recovered * blend_w + patch * (1.0 - blend_w), 0.0, 255.0).astype(np.uint8)
+    # Blend smoothly only where sparkle mask > 0 with subtle grain-preserving breather edge
+    blend_w = np.clip(mask * 1.15, 0.0, 1.0)
+    if sz >= 24:
+        # Soft feather on outermost 1px rim avoids razor-cut halo on bright/JPEG/AVIF images
+        blend_w = 0.82 * blend_w + 0.18 * cv2.GaussianBlur(blend_w, (3, 3), 0)
+    blend_w3 = blend_w[:, :, None]
+    out[y:y2, x:x2] = np.clip(recovered * blend_w3 + patch * (1.0 - blend_w3), 0.0, 255.0).astype(np.uint8)
     return out
 
 

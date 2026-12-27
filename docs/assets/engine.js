@@ -337,6 +337,10 @@
       for (const sz of [24, 28, 32, 36, 40, 44, 52, 56, 64]) {
         if (sz <= Math.floor(minD / 3)) set.add(sz);
       }
+    } else {
+      for (const sz of [64, 72, 80, 112, 128]) {
+        if (sz <= Math.floor(minD / 3)) set.add(sz);
+      }
     }
     for (const f of [0.032, 0.046, 0.060, 0.075, 0.094]) {
       const sz = Math.round(minD * f);
@@ -441,10 +445,33 @@
       const maxD = Math.max(dR, dG, dB);
       achromatic = Math.max(0, Math.min(1, (12 - maxD) / 14));
     }
-    const alpha = Math.max(0.12, Math.min(0.90, polarity === "light"
+    const alphaMed = Math.max(0.10, Math.min(0.90, polarity === "light"
       ? diff / Math.max(18, 255 - bL)
       : (-diff) / Math.max(18, bL)));
-    return { contrast, achromatic, alpha, polarity, ringStd };
+
+    // Weighted OLS alpha refinement on smooth/gradient backgrounds (zero over-subtraction!)
+    let alpha = alphaMed;
+    if (ringStd < 38) {
+      const logoL = polarity === "light" ? 255 : 0;
+      let num = 0, den = 0;
+      for (let j = 0; j < sz; j++) {
+        const mj = j * sz;
+        for (let i = 0; i < sz; i++) {
+          const mv = mask[mj + i];
+          if (mv <= 0.08) continue;
+          const idx = ((y + j) * imgW + (x + i)) * 4;
+          const lum = 0.299 * rgba[idx] + 0.587 * rgba[idx + 1] + 0.114 * rgba[idx + 2];
+          const t = mv * (logoL - bL);
+          num += t * (lum - bL);
+          den += t * t;
+        }
+      }
+      if (den > 1000) {
+        const lsq = num / den;
+        if (lsq >= 0.08 && lsq <= 0.90) alpha = 0.65 * lsq + 0.35 * alphaMed;
+      }
+    }
+    return { contrast, achromatic, alpha: Math.max(0.10, Math.min(0.90, alpha)), polarity, ringStd };
   }
 
   function scoreAt(hp, roiW, tmplHp, sz, lx, ly) {

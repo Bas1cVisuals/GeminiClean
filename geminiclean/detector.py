@@ -142,9 +142,13 @@ def _candidate_sizes(w: int, h: int) -> List[int]:
         sizes.add(48)
     if max_dim >= 1024 or min_dim >= 720:
         sizes.add(96)
-    # Fine 4px sweep for phone-resized / cropped images (< 850px min side)
+    # Fine sweep covering phone-resized, social-compressed & ultrawide images
     if min_dim < 850:
         for sz in (24, 28, 32, 36, 40, 44, 52, 56, 64):
+            if sz <= min_dim // 3:
+                sizes.add(sz)
+    else:
+        for sz in (64, 72, 80, 112, 128):
             if sz <= min_dim // 3:
                 sizes.add(sz)
     # Relative scales for arbitrary resolutions
@@ -171,6 +175,7 @@ def _estimate_alpha_and_polarity(
     y: int,
     mask: np.ndarray,
 ) -> Tuple[float, str]:
+    """Estimate opacity via median ratio with OLS regression blend for gradients & uneven backgrounds."""
     sz = mask.shape[0]
     patch = rgb[y : y + sz, x : x + sz].astype(np.float32)
     lum = 0.299 * patch[:, :, 0] + 0.587 * patch[:, :, 1] + 0.114 * patch[:, :, 2]
@@ -182,16 +187,32 @@ def _estimate_alpha_and_polarity(
 
     fg_val = float(np.median(lum[fg_sel]))
     bg_val = float(np.median(lum[bg_sel]))
+    bg_std = float(np.std(lum[bg_sel]))
     diff = fg_val - bg_val
 
     if diff >= 0:
         polarity = "light"
-        alpha = diff / max(18.0, 255.0 - bg_val)
+        alpha_med = diff / max(18.0, 255.0 - bg_val)
     else:
         polarity = "dark"
-        alpha = (-diff) / max(18.0, bg_val)
+        alpha_med = (-diff) / max(18.0, bg_val)
 
-    return float(np.clip(alpha, 0.12, 0.90)), polarity
+    # On smooth/gradient backgrounds, refine alpha via weighted OLS against a 2D plane fit of the background ring
+    alpha_est = alpha_med
+    if bg_std < 38.0 and bg_sel.sum() >= 24:
+        yy, xx = np.mgrid[0:sz, 0:sz].astype(np.float32)
+        A = np.column_stack([xx[bg_sel], yy[bg_sel], np.ones(int(bg_sel.sum()), dtype=np.float32)])
+        coeffs, _, _, _ = np.linalg.lstsq(A, lum[bg_sel], rcond=None)
+        bg_plane = np.clip(coeffs[0] * xx + coeffs[1] * yy + coeffs[2], 0.0, 255.0)
+        logo_l = 255.0 if polarity == "light" else 0.0
+        target = mask * (logo_l - bg_plane)
+        denom = float(np.sum(target * target))
+        if denom > 1e3:
+            alpha_lsq = float(np.sum(target * (lum - bg_plane)) / denom)
+            if 0.08 <= alpha_lsq <= 0.90:
+                alpha_est = 0.65 * alpha_lsq + 0.35 * alpha_med
+
+    return float(np.clip(alpha_est, 0.10, 0.90)), polarity
 
 
 def _verify_sparkle_metrics(
