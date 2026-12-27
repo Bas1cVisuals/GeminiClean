@@ -1,0 +1,2 @@
+# GeminiClean ads.txt — uncomment after adding your Google AdSense publisher ID in assets/ads-config.js
+# google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0

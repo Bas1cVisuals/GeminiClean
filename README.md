@@ -18,7 +18,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Bas1cVisuals/GeminiClean/releases/tag/v0.1.0-alpha"><strong>⬇ Download Early Release (v0.1.0-alpha)</strong></a> ·
+  <a href="https://bas1cvisuals.github.io/GeminiClean/"><strong>🌐 Launch In-Browser Web App (Android / iPhone / PC)</strong></a> ·
+  <a href="https://github.com/Bas1cVisuals/GeminiClean/releases/tag/v0.1.0-alpha"><strong>⬇ Download Windows Early Release (v0.1.0-alpha)</strong></a> ·
   <a href="https://www.patreon.com/RiteshBera"><strong>Support on Patreon</strong></a> ·
   <a href="https://github.com/sponsors/Bas1cVisuals"><strong>GitHub Sponsors</strong></a>
 </p>
