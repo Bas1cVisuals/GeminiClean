@@ -162,7 +162,8 @@
     renderTimer = setTimeout(() => computeAndDraw(items[activeIdx]), 80);
   }
 
-  function computeAndDraw(it) {
+  async function computeAndDraw(it) {
+    if (E.loadReferenceMap) await E.loadReferenceMap();
     const opts = currentOpts();
     const key = `${opts.cornerMode}|${Math.round(opts.sensitivity * 100)}`;
     if (!it.det || it.detKey !== key) {
