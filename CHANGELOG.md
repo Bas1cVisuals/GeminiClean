@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.4-alpha (Sub-Pixel 0.5px Rim Alignment Fix) — 2026-12-27
+
+- **Half-Pixel (`-0.5, 0, +0.5`) Sub-Pixel Mask Alignment (`detector.py` + `engine.js` v10)** — Eliminates the dark-top / bright-bottom 1px diamond ghost caused by half-pixel sparkle offsets (e.g. `KARMA_BHAGYA` true sparkle center at `y = 623.5`).
+- Evaluates the **quieter half** of the patch ring so sharp nearby artwork (gold borders, paper edges) never biases sub-pixel alignment.
+- Preserves **`BAS1C_BANNER` `meanErr 1.17`**, **`BOOM_WARS_2K` `meanErr 0.12`**, **`FLASHLIGHT`**, **`MANDIR`**, and synthetic `47.05 dB` Python / `56.43 dB` JS.
+
 ## v0.2.3-alpha (6/6 Real Gemini Benchmark & 1px Rim Snap) — 2026-12-27
 
 - **1px Rim-Energy Alignment Snap (`detector.py`)** — Fine-tunes detected `(x, y)` in `{-1, 0, +1}` to minimize inverted-patch rim gradient energy without needing any clean reference.

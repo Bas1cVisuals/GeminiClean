@@ -396,11 +396,13 @@ def detect_watermark(
     raw_score, corner, gx, gy, sz, pol, alpha = best
     tmpl = templates[sz]
 
-    # Exact 1px alignment snap: pick the (dx, dy) in {-1, 0, +1} whose tentative reverse-alpha
-    # inversion produces the lowest gradient energy along the sparkle transition rim (eliminates 1px ghost!).
+    # Exact 1px + half-pixel (-0.5, 0.0, +0.5) alignment snap using the quieter half of the
+    # sparkle rim so sharp nearby borders (e.g. saree border / paper edge) never shift the mask
+    # and cause a dark-top / white-bottom 1px diamond ghost!
     if pol == "light" and 1 <= gx and 1 <= gy and gx + sz + 1 <= w and gy + sz + 1 <= h:
         rim_sel = (tmpl > 0.04) & (tmpl < 0.85)
         if int(rim_sel.sum()) >= 12:
+            # First integer 1px snap
             best_xy = (gx, gy)
             best_e = float("inf")
             al = np.clip(tmpl * alpha, 0.0, 0.90)
@@ -412,13 +414,44 @@ def detect_watermark(
                     ix = cv2.Sobel(inv, cv2.CV_32F, 1, 0, ksize=3)
                     iy = cv2.Sobel(inv, cv2.CV_32F, 0, 1, ksize=3)
                     e = float(np.mean(ix[rim_sel] ** 2 + iy[rim_sel] ** 2))
-                    # Slight tie-break favoring original peak
                     if dx == 0 and dy == 0:
                         e *= 0.985
                     if e < best_e:
                         best_e = e
                         best_xy = (gx + dx, gy + dy)
             gx, gy = best_xy
+
+            # Half-pixel sub-pixel refinement inside the quieter half (prevents 0.5px dark/bright ghost!)
+            p0 = gray[gy : gy + sz, gx : gx + sz]
+            mid = sz // 2
+            ring_b = tmpl < 0.02
+            v_top = float(np.std(p0[:mid][ring_b[:mid]])) if ring_b[:mid].sum() > 8 else 99.0
+            v_bot = float(np.std(p0[mid:][ring_b[mid:]])) if ring_b[mid:].sum() > 8 else 99.0
+            q_sl = slice(0, mid) if v_top < v_bot * 0.78 else (slice(mid, sz) if v_bot < v_top * 0.78 else slice(0, sz))
+
+            best_sub_mask = tmpl
+            best_sub_e = float("inf")
+            for sdy in (-0.5, 0.0, 0.5):
+                for sdx in (-0.5, 0.0, 0.5):
+                    if sdx == 0.0 and sdy == 0.0:
+                        mw = tmpl
+                    else:
+                        M = np.array([[1.0, 0.0, sdx], [0.0, 1.0, sdy]], dtype=np.float32)
+                        mw = np.clip(cv2.warpAffine(tmpl, M, (sz, sz), flags=cv2.INTER_CUBIC, borderValue=0.0), 0.0, 1.0)
+                    r_sub = (mw[q_sl] > 0.03) & (mw[q_sl] < 0.92)
+                    if int(r_sub.sum()) < 10:
+                        continue
+                    al_s = np.clip(mw * alpha, 0.0, 0.90)
+                    inv_s = np.clip((p0 - al_s * 255.0) / np.maximum(1.0 - al_s, 0.10), 0.0, 255.0)
+                    ix = cv2.Sobel(inv_s, cv2.CV_32F, 1, 0, ksize=3)
+                    iy = cv2.Sobel(inv_s, cv2.CV_32F, 0, 1, ksize=3)
+                    e = float(np.mean(ix[q_sl][r_sub] ** 2 + iy[q_sl][r_sub] ** 2))
+                    if sdx == 0.0 and sdy == 0.0:
+                        e *= 0.985
+                    if e < best_sub_e:
+                        best_sub_e = e
+                        best_sub_mask = mw
+            tmpl = best_sub_mask
             alpha, pol = _estimate_alpha_and_polarity(rgb, gx, gy, tmpl)
 
     score = float(np.clip(raw_score, 0.0, 0.99))

@@ -653,6 +653,71 @@
       };
     }
 
+    // Sub-pixel (-0.5, 0.0, +0.5) mask alignment inside the quieter half of the patch
+    // eliminates dark-top / bright-bottom 1px diamond ghosts (e.g. KARMA_BHAGYA y=623.5!)
+    let finalMask = best.mask;
+    if (best.polarity === "light" && best.x >= 1 && best.y >= 1 && best.x + best.size + 1 <= w && best.y + best.size + 1 <= h) {
+      const sz = best.size;
+      const mid = sz >> 1;
+      const sampleMask = (dx, dy) => {
+        if (dx === 0 && dy === 0) return best.mask;
+        const out = new Float32Array(sz * sz);
+        for (let y = 0; y < sz; y++) {
+          const sy = y - dy;
+          const y0 = Math.floor(sy), fy = sy - y0;
+          for (let x = 0; x < sz; x++) {
+            const sx = x - dx;
+            const x0 = Math.floor(sx), fx = sx - x0;
+            if (x0 < 0 || y0 < 0 || x0 + 1 >= sz || y0 + 1 >= sz) continue;
+            const v00 = best.mask[y0 * sz + x0], v10 = best.mask[y0 * sz + x0 + 1];
+            const v01 = best.mask[(y0 + 1) * sz + x0], v11 = best.mask[(y0 + 1) * sz + x0 + 1];
+            out[y * sz + x] = (v00 * (1 - fx) + v10 * fx) * (1 - fy) + (v01 * (1 - fx) + v11 * fx) * fy;
+          }
+        }
+        return out;
+      };
+      const halfStd = (yStart, yEnd) => {
+        let s = 0, s2 = 0, n = 0;
+        for (let j = yStart; j < yEnd; j++) for (let i = 0; i < sz; i++) {
+          if (best.mask[j * sz + i] >= 0.02) continue;
+          const v = gray[(best.y + j) * w + (best.x + i)];
+          s += v; s2 += v * v; n++;
+        }
+        return n > 8 ? Math.sqrt(Math.max(0, s2 / n - (s / n) * (s / n))) : 99;
+      };
+      const vTop = halfStd(0, mid), vBot = halfStd(mid, sz);
+      const yA = vTop < vBot * 0.78 ? 0 : (vBot < vTop * 0.78 ? mid : 0);
+      const yB = vTop < vBot * 0.78 ? mid : sz;
+
+      let bestE = Infinity;
+      const invBuf = new Float32Array(sz * sz);
+      for (const sdy of [-0.5, 0, 0.5]) {
+        for (const sdx of [-0.5, 0, 0.5]) {
+          const mw = sampleMask(sdx, sdy);
+          for (let j = 0; j < sz; j++) for (let i = 0; i < sz; i++) {
+            const al = Math.min(0.90, mw[j * sz + i] * best.estimatedAlpha);
+            invBuf[j * sz + i] = Math.max(0, Math.min(255, (gray[(best.y + j) * w + (best.x + i)] - al * 255) / Math.max(0.10, 1 - al)));
+          }
+          let e = 0, cnt = 0;
+          for (let j = Math.max(1, yA); j < Math.min(sz - 1, yB); j++) {
+            for (let i = 1; i < sz - 1; i++) {
+              const mv = mw[j * sz + i];
+              if (mv <= 0.03 || mv >= 0.92) continue;
+              const p = j * sz + i;
+              const dx = invBuf[p + 1] - invBuf[p - 1];
+              const dy = invBuf[p + sz] - invBuf[p - sz];
+              e += dx * dx + dy * dy;
+              cnt++;
+            }
+          }
+          if (cnt < 10) continue;
+          let avg = e / cnt;
+          if (sdx === 0 && sdy === 0) avg *= 0.985;
+          if (avg < bestE) { bestE = avg; finalMask = mw; }
+        }
+      }
+    }
+
     const confidence = Math.max(0, Math.min(0.99, best.rawScore));
     return {
       found: confidence >= acceptThresh,
@@ -663,7 +728,7 @@
       corner: best.corner,
       polarity: best.polarity,
       estimatedAlpha: best.estimatedAlpha,
-      mask: best.mask,
+      mask: finalMask,
     };
   }
 
