@@ -100,28 +100,124 @@ def _smart_inpaint(
     return cv2.cvtColor(out_bgr, cv2.COLOR_BGR2RGB)
 
 
+def _measure_residual(rgb: np.ndarray, det: DetectionResult) -> tuple[float, float, float]:
+    h, w = rgb.shape[:2]
+    x, y, sz = det.x, det.y, det.size
+    rpad = max(4, int(round(sz * 0.14)))
+    y0, y1 = max(0, y - rpad), min(h, y + sz + rpad)
+    x0, x1 = max(0, x - rpad), min(w, x + sz + rpad)
+    region = rgb[y0:y1, x0:x1].astype(np.float32)
+    lum = 0.299 * region[:, :, 0] + 0.587 * region[:, :, 1] + 0.114 * region[:, :, 2]
+    sel = np.ones(lum.shape, dtype=bool)
+    iy0, iy1 = max(0, y - y0), min(y1 - y0, y + sz - y0)
+    ix0, ix1 = max(0, x - x0), min(x1 - x0, x + sz - x0)
+    sel[iy0:iy1, ix0:ix1] = False
+    ring = lum[sel]
+    if ring.size < 8:
+        return 0.0, 0.0, 20.0
+    bg_med = float(np.median(ring))
+    bg_std = float(np.std(ring))
+    inner = lum[iy0:iy1, ix0:ix1]
+    diff = np.abs(inner - bg_med)
+    return float(np.sqrt(np.mean(diff ** 2))), float(np.max(diff)), bg_std
+
+
+def _build_full_box_mask(h: int, w: int, det: DetectionResult, padding: int) -> np.ndarray:
+    full = np.zeros((h, w), dtype=np.uint8)
+    p = max(0, int(padding))
+    x0, y0 = max(1, det.x - p), max(1, det.y - p)
+    x1, y1 = min(w - 1, det.x + det.size + p), min(h - 1, det.y + det.size + p)
+    full[y0:y1, x0:x1] = 255
+    return full
+
+
+def _build_adaptive_residual_mask(rgb: np.ndarray, det: DetectionResult, padding: int) -> np.ndarray:
+    h, w = rgb.shape[:2]
+    x, y, sz = det.x, det.y, det.size
+    x2, y2 = min(w, x + sz), min(h, y + sz)
+    rpad = max(4, int(round(sz * 0.14)))
+    y0, y1 = max(0, y - rpad), min(h, y + sz + rpad)
+    x0, x1 = max(0, x - rpad), min(w, x + sz + rpad)
+    region = rgb[y0:y1, x0:x1].astype(np.float32)
+    lum = 0.299 * region[:, :, 0] + 0.587 * region[:, :, 1] + 0.114 * region[:, :, 2]
+    sel = np.ones(lum.shape, dtype=bool)
+    sel[max(0, y - y0) : min(y1 - y0, y + sz - y0), max(0, x - x0) : min(x1 - x0, x + sz - x0)] = False
+    ring = lum[sel]
+    bg_med = float(np.median(ring)) if ring.size else 128.0
+    bg_std = float(np.std(ring)) if ring.size else 20.0
+    thresh = max(4.5, bg_std * 2.2)
+
+    full = np.zeros((h, w), dtype=np.uint8)
+    patch = rgb[y:y2, x:x2].astype(np.float32)
+    plum = 0.299 * patch[:, :, 0] + 0.587 * patch[:, :, 1] + 0.114 * patch[:, :, 2]
+    m = det.mask[: y2 - y, : x2 - x]
+    active = ((m > 0.02) | (np.abs(plum - bg_med) > thresh)).astype(np.uint8) * 255
+    if padding > 0:
+        k = max(3, (padding * 2) | 1)
+        active = cv2.dilate(active, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)), iterations=1)
+    full[y:y2, x:x2] = active
+    return full
+
+
+def _clean_box_plane_fill(rgb: np.ndarray, det: DetectionResult, padding: int) -> np.ndarray:
+    """Smoothly replace a uniform/gradient box using a 2D bilinear plane fit from its border ring."""
+    out = rgb.copy()
+    h, w = rgb.shape[:2]
+    p = max(6, int(padding) + 4)
+    x0, y0 = max(1, det.x - p), max(1, det.y - p)
+    x1, y1 = min(w - 1, det.x + det.size + p), min(h - 1, det.y + det.size + p)
+    rpad = max(6, int(round(det.size * 0.14)))
+    rx0, ry0 = max(0, x0 - rpad), max(0, y0 - rpad)
+    rx1, ry1 = min(w, x1 + rpad), min(h, y1 + rpad)
+
+    region = rgb[ry0:ry1, rx0:rx1].astype(np.float32)
+    sel = np.ones((ry1 - ry0, rx1 - rx0), dtype=bool)
+    sel[y0 - ry0 : y1 - ry0, x0 - rx0 : x1 - rx0] = False
+
+    yy, xx = np.mgrid[ry0:ry1, rx0:rx1].astype(np.float32)
+    A = np.column_stack([xx[sel] - x0, yy[sel] - y0, np.ones(int(sel.sum()), dtype=np.float32)])
+    gy, gx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+    G = np.column_stack([gx.ravel() - x0, gy.ravel() - y0, np.ones(gx.size, dtype=np.float32)])
+
+    filled = np.zeros((y1 - y0, x1 - x0, 3), dtype=np.float32)
+    for c in range(3):
+        vals = region[:, :, c][sel]
+        coeffs, _, _, _ = np.linalg.lstsq(A, vals, rcond=None)
+        filled[:, :, c] = np.clip((G @ coeffs).reshape(y1 - y0, x1 - x0), 0.0, 255.0)
+
+    # Keep 100% of the detected sparkle box replaced, feathering only the outer margin
+    m = np.ones((y1 - y0, x1 - x0), dtype=np.float32)
+    m = cv2.GaussianBlur(m, (5, 5), 0)[:, :, None]
+    if p >= 2:
+        # Ensure full interior has weight 1.0
+        m[p:-p, p:-p] = 1.0
+    orig = out[y0:y1, x0:x1].astype(np.float32)
+    out[y0:y1, x0:x1] = np.clip(filled * m + orig * (1.0 - m), 0.0, 255.0).astype(np.uint8)
+    return out
+
+
 def _hybrid_polish(
     rgb: np.ndarray,
     det: DetectionResult,
     strength: float,
     padding: int,
     radius: int,
-) -> np.ndarray:
-    """Invert sparkle mathematically, then gently inpaint only the high-contrast rim ring."""
+) -> tuple[np.ndarray, str]:
+    """Invert sparkle mathematically, then verify residual against surrounding ring.
+
+    If a bright cross or dark oversubtracted halo remains (common on mismatched real
+    Gemini curves or dark backgrounds), erase cleanly with plane/adaptive fill.
+    """
     alpha_done = _reverse_alpha_blend(rgb, det, strength)
-    h, w = rgb.shape[:2]
-    ring = np.zeros((h, w), dtype=np.uint8)
-    x, y, sz = det.x, det.y, det.size
-    x2, y2 = min(w, x + sz), min(h, y + sz)
-    if x2 > x and y2 > y:
-        m = det.mask[: y2 - y, : x2 - x]
-        # Rim ring where anti-aliasing + JPEG compression ringing concentrate
-        edge = ((m > 0.03) & (m < 0.78)).astype(np.uint8) * 255
-        if padding > 0:
-            k = max(3, (padding * 2) | 1)
-            edge = cv2.dilate(edge, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)), iterations=1)
-        ring[y:y2, x:x2] = edge
-    return _smart_inpaint(alpha_done, ring, max(3, radius))
+    rmse, max_diff, bg_std = _measure_residual(alpha_done, det)
+    ghost_detected = max_diff > max(14.0, bg_std * 3.5) or rmse > max(6.5, bg_std * 1.9)
+    if ghost_detected:
+        if bg_std < 14.0:
+            return _clean_box_plane_fill(rgb, det, max(2, padding)), "clean-plane"
+        mask = _build_adaptive_residual_mask(rgb, det, max(3, padding))
+        return _smart_inpaint(rgb, mask, max(5, radius)), "adaptive-inpaint"
+    mask = _build_adaptive_residual_mask(alpha_done, det, max(1, padding))
+    return _smart_inpaint(alpha_done, mask, max(3, radius)), "hybrid"
 
 
 def remove_watermark(
@@ -157,9 +253,8 @@ def remove_watermark(
             working = _smart_inpaint(working, mask, opts.inpaint_radius)
             method = "inpaint"
             applied = True
-        else:  # hybrid
-            working = _hybrid_polish(working, det, opts.alpha_strength, opts.mask_padding, opts.inpaint_radius)
-            method = "hybrid"
+        else:  # hybrid (residual-checked)
+            working, method = _hybrid_polish(working, det, opts.alpha_strength, opts.mask_padding, opts.inpaint_radius)
             applied = True
 
     # Apply optional user-painted manual brush mask for extra logos/text
