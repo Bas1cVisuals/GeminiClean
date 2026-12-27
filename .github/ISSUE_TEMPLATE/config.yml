@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Latest Early Release Downloads
+    url: https://github.com/Bas1cVisuals/GeminiClean/releases
+    about: Grab the Windows Setup.exe or Portable EXE and SHA-256 checksums.
+  - name: Support GeminiClean on Patreon
+    url: https://www.patreon.com/RiteshBera
+    about: Keep GeminiClean free, offline, and open source.

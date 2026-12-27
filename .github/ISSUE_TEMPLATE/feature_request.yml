@@ -1,0 +1,12 @@
+name: Feature Request
+description: Suggest a new AI watermark pattern, metadata tag, or UI feature.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Feature or Watermark Pattern
+      description: Describe the feature, AI generator stamp, or metadata format you'd like supported.
+    validations:
+      required: true

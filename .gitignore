@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.spec
+build/
+dist/
+installer/output/
+.venv/
+venv/
+*.tmp
+*.geminiclean.tmp
+.DS_Store
+Thumbs.db

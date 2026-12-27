@@ -1,0 +1,26 @@
+name: Bug Report
+description: Report a missed watermark, artifact, metadata leak, or crash.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: GeminiClean Version
+      placeholder: "e.g., v0.1.0-alpha"
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Image Format
+      options: [PNG, JPEG, WEBP, TIFF, BMP]
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened?
+      placeholder: "Image dimensions, corner, removal mode used, and any error shown."
+    validations:
+      required: true
