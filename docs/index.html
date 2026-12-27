@@ -3,32 +3,34 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GeminiClean — Free In-Browser Gemini Watermark Remover &amp; AI Metadata Cleaner</title>
-  <meta name="description" content="Remove visible Gemini / Imagen corner sparkle watermarks and strip C2PA, XMP, EXIF &amp; PNG AI metadata 100% locally in your browser (Android, iPhone, Windows, Mac) — zero uploads, zero server cost, plus Windows desktop app." />
+  <title>AI Meta Chopper — Gemini Watermark Remover &amp; All-AI Metadata Cleaner</title>
+  <meta name="description" content="Chop visible Gemini / Imagen corner sparkle watermarks and strip C2PA, JUMBF, XMP, EXIF, IPTC &amp; PNG AI metadata 100% locally in your browser or on Windows — zero uploads, zero server cost." />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="GeminiClean — Free Gemini Watermark Remover &amp; AI Metadata Cleaner" />
-  <meta property="og:description" content="Runs 100% client-side in your browser with Reverse Alpha-Blending, Hybrid Polish, manual brush, batch ZIP export &amp; C2PA/XMP/EXIF stripping." />
+  <meta property="og:title" content="AI Meta Chopper — Gemini Watermark &amp; AI Metadata Cleaner" />
+  <meta property="og:description" content="Calibrated Reverse Alpha-Blending (0.09 mean error on real 2K Gemini images), adaptive studio UI, batch ZIP export &amp; deep C2PA/XMP/EXIF stripping." />
   <meta property="og:image" content="screenshots/01-split-compare.png" />
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
-  <link rel="stylesheet" href="assets/styles.css" />
+  <link rel="stylesheet" href="assets/styles.css?v=5" />
 </head>
 <body>
   <div class="glow"></div>
   <header>
     <div class="wrap nav">
       <a href="#top" class="brand">
-        <img src="assets/icon.svg" alt="GeminiClean" />
-        <span>GeminiClean</span>
-        <span class="ver" id="navVer">v0.1.0-alpha</span>
+        <img src="assets/icon.svg" alt="AI Meta Chopper" />
+        <span>AI Meta Chopper</span>
+        <span class="ver" id="navVer">v0.2.0-alpha</span>
+        <span class="ver ver-sky">Next: Video &amp; GIF</span>
       </a>
       <nav class="nav-links" aria-label="Sections">
-        <a href="#tool">Web Cleaner</a>
+        <a href="#tool">Web Chopper</a>
         <a href="#features">Features</a>
         <a href="#desktop">Windows App</a>
+        <a href="#roadmap">Roadmap</a>
         <a href="#faq">FAQ</a>
       </nav>
       <div style="display:flex;gap:8px;align-items:center;">
-        <a href="https://www.patreon.com/RiteshBera" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-sponsor">♥ Patreon</a>
+        <a href="#support" class="btn btn-sm btn-sponsor">♥ Support / UPI</a>
         <a href="https://github.com/Bas1cVisuals/GeminiClean" target="_blank" rel="noopener noreferrer" class="btn btn-sm">GitHub</a>
       </div>
     </div>
@@ -37,10 +39,10 @@
   <main id="top">
     <section class="hero" style="padding-bottom:14px;">
       <div class="wrap">
-        <div class="badge">100% Client-Side · Zero Uploads · Works on Android, iPhone, Windows &amp; Mac</div>
-        <h1>Remove <span class="grad">Gemini watermarks</span> &amp; AI metadata right in your browser.</h1>
+        <div class="badge">100% Client-Side · Zero Uploads · Calibrated on Real Gemini Images (0.09 Mean Err)</div>
+        <h1>Chop <span class="grad">Gemini sparkles</span> &amp; all AI metadata in one click.</h1>
         <p class="lead">
-          Drop any <strong>PNG, JPG, WEBP, BMP, or AVIF</strong> image below. Runs <strong>100% locally on your device</strong> using Reverse Alpha-Blending, Hybrid Rim Polish, manual brush eraser, batch ZIP export, and deep <strong>C2PA / XMP / EXIF</strong> stripping — no server, no limits, no uploads.
+          Drop any <strong>PNG, JPG, WEBP, BMP, or AVIF</strong> image below. Runs <strong>100% locally on your device</strong> with an adaptive studio UI, calibrated Reverse Alpha-Blending, Hybrid Rim Polish, manual brush eraser, batch ZIP export, and deep <strong>C2PA / JUMBF / XMP / EXIF</strong> stripping.
         </p>
 
         <!-- Interactive 100% Client-Side Studio -->
@@ -63,10 +65,30 @@
                 </div>
               </div>
 
+              <!-- Prominent AI Risk & Sparkle Confidence Strip -->
+              <div class="risk-strip">
+                <div class="risk-pills">
+                  <span class="pill-stat" id="pillC2pa">C2PA: —</span>
+                  <span class="pill-stat" id="pillXmp">XMP: —</span>
+                  <span class="pill-stat" id="pillExif">EXIF: —</span>
+                  <span class="pill-stat" id="pillChunks">Chunks: —</span>
+                </div>
+                <div class="conf-wrap">
+                  <span>Sparkle Confidence</span>
+                  <div class="conf-meter"><div class="conf-fill" id="confFill"></div></div>
+                  <strong id="lblConf" style="color:#a5aafa;">0%</strong>
+                </div>
+              </div>
+
+              <div class="mode-tip brush-cue" id="brushCue" hidden>
+                <strong>Brush Mode Active</strong>
+                Drag across any extra logo or text to paint a removal mask. Turn off <em>Brush</em> to slide the Split comparator.
+              </div>
+
               <div class="dropzone" id="dropZone">
-                <img src="assets/icon.svg" alt="" width="54" height="54" style="opacity:.9;" />
-                <h3>Drop Gemini Images Here (or tap to pick)</h3>
-                <p>PNG · JPG · WEBP · BMP · AVIF — auto-detects 48px, 96px &amp; resized corner sparkles and strips C2PA, XMP, EXIF &amp; PNG AI metadata locally.</p>
+                <img src="assets/icon.svg" alt="" width="56" height="56" style="opacity:.94;" />
+                <h3>Drop Gemini / AI Images Here (or tap to pick)</h3>
+                <p>PNG · JPG · WEBP · BMP · AVIF — auto-detects calibrated 48px, 96px &amp; resized corner sparkles and chops C2PA, JUMBF, XMP, EXIF &amp; PNG AI metadata locally.</p>
               </div>
 
               <div class="canvas-wrap" id="viewerWrap" hidden>
@@ -90,10 +112,10 @@
               </div>
             </div>
 
-            <!-- Right Control Sidebar -->
+            <!-- Adaptive Right Control Sidebar -->
             <aside class="side">
               <div class="tabs">
-                <button type="button" class="tab-btn active" data-tab="clean">Cleaner</button>
+                <button type="button" class="tab-btn active" data-tab="clean">Chopper</button>
                 <button type="button" class="tab-btn" data-tab="meta">AI Metadata</button>
               </div>
 
@@ -106,6 +128,10 @@
                     <option value="hybrid">Hybrid (Reverse Alpha + Rim Polish)</option>
                     <option value="fill">Smart Fill (Opaque / Colored Logo)</option>
                   </select>
+                </div>
+                <div class="mode-tip">
+                  <strong id="modeTipTitle">Auto · Best Balance</strong>
+                  <span id="modeTipDesc">Uses calibrated Gemini alpha-inversion on translucent corner sparkles, plus automatic rim polish or fill fallback.</span>
                 </div>
                 <div class="field">
                   <label for="selCorner">Corner Search</label>
@@ -121,19 +147,19 @@
                   <label for="rngSens">Detection Sensitivity <span id="lblSens">55%</span></label>
                   <input type="range" id="rngSens" min="0" max="100" value="55" />
                 </div>
-                <div class="field">
-                  <label for="rngAlpha">Alpha Strength <span id="lblAlpha">100%</span></label>
+                <div class="field" id="fldAlpha">
+                  <label for="rngAlpha"><span id="lblAlphaName" style="color:#c4cce0;font-weight:600;">Alpha Strength</span> <span id="lblAlpha">100%</span></label>
                   <input type="range" id="rngAlpha" min="40" max="160" value="100" />
                 </div>
-                <div class="field">
+                <div class="field" id="fldPad">
                   <label for="rngPad">Mask Edge Padding <span id="lblPad">2 px</span></label>
                   <input type="range" id="rngPad" min="0" max="8" value="2" />
                 </div>
-                <div class="field">
+                <div class="field" id="fldBrush" hidden>
                   <label for="rngBrush">Manual Brush Size <span id="lblBrush">18 px</span></label>
                   <input type="range" id="rngBrush" min="4" max="50" value="18" />
                 </div>
-                <label class="check"><input type="checkbox" id="chkForce" /> Force remove at corner if missed</label>
+                <label class="check"><input type="checkbox" id="chkForce" /> Force remove at canonical corner if missed</label>
                 <div class="field">
                   <label for="selFmt">Export Format</label>
                   <select id="selFmt">
@@ -143,16 +169,17 @@
                     <option value="webp">WEBP</option>
                   </select>
                 </div>
-                <div class="field">
+                <div class="field" id="fldQual" hidden>
                   <label for="rngQual">JPEG / WEBP Quality <span id="lblQual">95</span></label>
                   <input type="range" id="rngQual" min="75" max="100" value="95" />
                 </div>
-                <button type="button" class="btn btn-primary" id="btnDownloadOne" disabled>⬇ Download Clean Image</button>
+                <div class="fmt-preview" id="fmtPreview">Output pattern: &lt;name&gt;_chopped.png (lossless)</div>
+                <button type="button" class="btn btn-primary" id="btnDownloadOne" disabled>⬇ Chop &amp; Download Image</button>
                 <button type="button" class="btn btn-ok" id="btnDownloadAll" disabled>📦 Download All as ZIP</button>
               </div>
 
               <div id="paneMeta" hidden style="display:flex;flex-direction:column;gap:8px;">
-                <div id="metaSummary" style="font-size:12px;color:var(--muted);">Load an image to audit C2PA, XMP, EXIF &amp; PNG AI chunks.</div>
+                <div id="metaSummary" style="font-size:12px;color:var(--muted);">Load an image to audit C2PA, JUMBF, XMP, EXIF &amp; PNG AI chunks.</div>
                 <div class="meta-list" id="metaList"></div>
                 <div class="meta-row" style="font-size:11px;color:var(--dim);">
                   Every exported file is re-rendered from raw pixels on a fresh canvas — completely removing C2PA/JUMBF, XMP, EXIF, IPTC, comments, and PNG text chunks. Invisible pixel-level SynthID watermarks cannot be guaranteed removed.
@@ -169,13 +196,13 @@
     <section id="features">
       <div class="wrap">
         <div class="head">
-          <div class="eyebrow">Why GeminiClean</div>
-          <h2>Zero server. Zero uploads. Stronger math.</h2>
+          <div class="eyebrow">Why AI Meta Chopper</div>
+          <h2>Calibrated on real Gemini images. Zero uploads.</h2>
         </div>
         <div class="grid-3">
-          <div class="card"><h3>Reverse Alpha-Blending + Hybrid</h3><p>Solves <code>I = α·L + (1-α)·O</code> directly for exact pixel restoration without blur, with optional rim polish for JPEG compression rings.</p></div>
-          <div class="card"><h3>Deep AI Metadata Stripping</h3><p>Scans binary PNG chunks (<code>caBX</code>, <code>jumb</code>, <code>tEXt</code>, <code>iTXt</code>), JPEG <code>APP11</code>/<code>APP1 XMP</code>/<code>EXIF</code>, and WEBP markers — then exports clean pixels only.</p></div>
-          <div class="card"><h3>Touch Split-Slider &amp; Batch ZIP</h3><p>Works smoothly on Android, iPhone, Windows &amp; Mac. Paint over extra logos with the brush and download an entire batch as a zero-dependency ZIP.</p></div>
+          <div class="card"><h3>Exact Reference Sparkle Map</h3><p>Calibrated from real Gemini <code>1024×1024</code> &amp; <code>2000×2000</code> pairs with top-6 suppressed peak search and white-overlay saturation verification — achieving <strong>0.09 mean error</strong> on 2K artwork.</p></div>
+          <div class="card"><h3>Deep AI Metadata Chopping</h3><p>Audits and strips <code>C2PA/JUMBF</code> (<code>caBX</code>, <code>jumb</code>, <code>APP11</code>), <code>XMP</code>, <code>EXIF</code>, <code>IPTC</code>, comments &amp; PNG text chunks — exporting clean raw pixels only.</p></div>
+          <div class="card"><h3>Adaptive Studio &amp; Batch ZIP</h3><p>Controls automatically adapt to each mode, brush toggle, and lossless/lossy format. Works offline on Windows and client-side on Android, iPhone &amp; Mac.</p></div>
         </div>
       </div>
     </section>
@@ -184,26 +211,39 @@
       <div class="wrap">
         <div class="head">
           <div class="eyebrow">Windows Desktop App</div>
-          <h2>Want full OpenCV Telea + Navier-Stokes &amp; ICC preservation?</h2>
-          <p>Grab the free native Windows desktop app — <code>50.14 dB</code> hybrid recovery, folder queue, zoom inspection, and 100% offline processing.</p>
+          <h2>Full OpenCV Telea + Navier-Stokes &amp; ICC color preservation</h2>
+          <p>Download the free native Windows desktop studio — calibrated hybrid removal, folder batch queue, 2× zoom inspection, and 100% offline privacy.</p>
         </div>
         <div class="cta-row" style="margin-bottom:24px;">
-          <a id="winSetupBtn" href="https://github.com/Bas1cVisuals/GeminiClean/releases/tag/v0.1.0-alpha" class="btn btn-primary btn-lg">Windows Installer (v0.1.0-alpha)</a>
-          <a id="winPortBtn" href="https://github.com/Bas1cVisuals/GeminiClean/releases/tag/v0.1.0-alpha" class="btn btn-lg">Portable EXE</a>
+          <a id="winSetupBtn" href="https://github.com/Bas1cVisuals/GeminiClean/releases/tag/v0.2.0-alpha" class="btn btn-primary btn-lg">Windows Installer (v0.2.0-alpha)</a>
+          <a id="winPortBtn" href="https://github.com/Bas1cVisuals/GeminiClean/releases/tag/v0.2.0-alpha" class="btn btn-lg">Portable EXE</a>
         </div>
         <div class="shot-grid">
-          <button type="button" class="shot-card" data-full="screenshots/01-split-compare.png" data-caption="GeminiClean Desktop — Live split-slider comparator with 99% detection box and dynamic sliders.">
-            <img src="screenshots/01-split-compare.png" alt="GeminiClean Desktop Split Compare" loading="lazy" />
-            <div class="shot-cap"><strong>Split-Slider Studio</strong>Exact 96px detection + real-time sliders.</div>
+          <button type="button" class="shot-card" data-full="screenshots/01-split-compare.png" data-caption="AI Meta Chopper Desktop — Adaptive split-slider studio with AI risk pills, sparkle confidence meter &amp; live mode guide.">
+            <img src="screenshots/01-split-compare.png" alt="AI Meta Chopper Desktop Split Compare" loading="lazy" />
+            <div class="shot-cap"><strong>Adaptive Split-Slider Studio</strong>Live mode card, risk pills &amp; confidence bar.</div>
           </button>
-          <button type="button" class="shot-card" data-full="screenshots/02-metadata-audit.png" data-caption="GeminiClean Desktop — Full AI Metadata Auditor highlighting C2PA/JUMBF, XMP &amp; PNG AI markers.">
-            <img src="screenshots/02-metadata-audit.png" alt="GeminiClean AI Metadata Audit" loading="lazy" />
-            <div class="shot-cap"><strong>AI Metadata Auditor</strong>Inspects C2PA, XMP, EXIF &amp; PNG chunks.</div>
+          <button type="button" class="shot-card" data-full="screenshots/02-metadata-audit.png" data-caption="AI Meta Chopper Desktop — Full AI Metadata Auditor highlighting C2PA/JUMBF, XMP &amp; PNG AI markers.">
+            <img src="screenshots/02-metadata-audit.png" alt="AI Meta Chopper Metadata Audit" loading="lazy" />
+            <div class="shot-cap"><strong>AI Metadata Auditor</strong>Inspects C2PA, JUMBF, XMP, EXIF &amp; PNG chunks.</div>
           </button>
-          <button type="button" class="shot-card" data-full="screenshots/03-clean-result.png" data-caption="GeminiClean Desktop — Spotless sparkle removal and 6 AI tags → 0 AI tags verified.">
-            <img src="screenshots/03-clean-result.png" alt="GeminiClean Clean Output" loading="lazy" />
-            <div class="shot-cap"><strong>Clean Output</strong>Spotless corner &amp; 6 → 0 AI tags.</div>
+          <button type="button" class="shot-card" data-full="screenshots/03-clean-result.png" data-caption="AI Meta Chopper Desktop — Spotless corner removal &amp; 6 AI tags → 0 AI tags verified.">
+            <img src="screenshots/03-clean-result.png" alt="AI Meta Chopper Clean Output" loading="lazy" />
+            <div class="shot-cap"><strong>Chopped Output</strong>Spotless sparkle removal &amp; 0 AI tags.</div>
           </button>
+        </div>
+      </div>
+    </section>
+
+    <section id="roadmap" style="padding-top:14px;">
+      <div class="wrap">
+        <div class="roadmap-banner">
+          <div>
+            <div class="eyebrow" style="color:#82ccf0;">Next Build · v0.3 Roadmap</div>
+            <h3>Video &amp; GIF AI Meta Chopper</h3>
+            <p>Coming right after this image release: frame-by-frame watermark &amp; container metadata chopping for <strong>MP4, WEBM, MOV &amp; animated GIF</strong> — stripping embedded C2PA/XMP/encoder tags locally with hardware acceleration.</p>
+          </div>
+          <span class="ver ver-sky" style="font-size:12px;padding:6px 12px;">MP4 · WEBM · MOV · GIF</span>
         </div>
       </div>
     </section>
@@ -212,25 +252,26 @@
       <div class="wrap">
         <div class="head"><div class="eyebrow">FAQ</div><h2>Common questions</h2></div>
         <div class="faq">
-          <details><summary>Are my images uploaded to any server?</summary><p>Never. The entire watermark detector, Reverse Alpha-Blending math, AI metadata scanner, and ZIP packager run 100% inside your own browser tab (and offline inside the Windows app).</p></details>
-          <details><summary>Does this work on Android &amp; iPhone?</summary><p>Yes — because everything runs client-side with touch-friendly split-slider and brush support, it works in Chrome, Safari, Edge, and Firefox on phones and desktops with zero server limits.</p></details>
-          <details><summary>Does it remove Google SynthID invisible watermarks?</summary><p>No tool can guarantee removal of invisible pixel-level SynthID watermarks without heavily altering the image. GeminiClean completely removes <strong>visible corner Gemini logos</strong> and <strong>file-level AI metadata</strong> (C2PA/JUMBF, XMP, EXIF, PNG chunks).</p></details>
+          <details><summary>Are my images uploaded to any server?</summary><p>Never. Watermark detection, Reverse Alpha-Blending, AI metadata scanning, and ZIP creation all run 100% locally inside your browser tab or the offline Windows app.</p></details>
+          <details><summary>Does it work on real Google Gemini images?</summary><p>Yes — calibrated against real Gemini <code>1024×1024</code> and <code>2000×2000</code> outputs using the exact extracted alpha map (<code>mean error 0.09</code> on 2K artwork and <code>1.12–1.47</code> on 1K).</p></details>
+          <details><summary>Does it remove Google SynthID invisible watermarks?</summary><p>No tool can guarantee removal of invisible pixel-level SynthID watermarks without heavily altering the image. AI Meta Chopper completely removes <strong>visible corner Gemini logos</strong> and <strong>file-level AI metadata</strong> (C2PA/JUMBF, XMP, EXIF, IPTC, PNG chunks).</p></details>
         </div>
       </div>
     </section>
 
-    <section style="padding-top:10px;">
+    <section id="support" style="padding-top:10px;">
       <div class="wrap">
         <div class="support">
           <div>
-            <div class="eyebrow" style="color:var(--rose);">Support GeminiClean</div>
-            <h3>Keep GeminiClean 100% free &amp; private</h3>
-            <p>Built independently by <strong>BAS1C VISUALS</strong> (Ritesh Bera). Support future updates including Veo video watermark removal and HEIC/AVIF support.</p>
+            <div class="eyebrow" style="color:var(--rose);">Support AI Meta Chopper</div>
+            <h3>Keep AI Meta Chopper 100% free &amp; private</h3>
+            <p>Built independently by <strong>BAS1C VISUALS</strong> (Ritesh Bera). Support development of the upcoming <strong>Video &amp; GIF Chopper (v0.3)</strong> via Patreon, GitHub Sponsors, or UPI (India).</p>
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;">
             <a href="https://www.patreon.com/RiteshBera" target="_blank" rel="noopener noreferrer" class="btn btn-lg btn-sponsor">♥ Support on Patreon</a>
             <a href="https://github.com/sponsors/Bas1cVisuals" target="_blank" rel="noopener noreferrer" class="btn btn-lg">GitHub Sponsors</a>
           </div>
+          <div class="upi-box" id="upiSupportBox"></div>
         </div>
       </div>
     </section>
@@ -238,7 +279,7 @@
 
   <footer>
     <div class="wrap foot">
-      <span>© 2026 GeminiClean · BAS1C VISUALS · MIT License</span>
+      <span>© 2026 AI Meta Chopper · BAS1C VISUALS · MIT License</span>
       <div class="foot-links">
         <a href="https://bas1cvisuals.online/apps">All Apps</a>
         <a href="https://omnigrab.bas1cvisuals.online/">OmniGrab</a>
@@ -258,8 +299,8 @@
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="assets/ads-config.js"></script>
-  <script src="assets/engine.js?v=4"></script>
-  <script src="assets/app.js?v=4"></script>
+  <script src="assets/ads-config.js?v=5"></script>
+  <script src="assets/engine.js?v=5"></script>
+  <script src="assets/app.js?v=5"></script>
 </body>
 </html>

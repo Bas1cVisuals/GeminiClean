@@ -1,6 +1,6 @@
-# Contributing to GeminiClean
+# Contributing to AI Meta Chopper
 
-Thanks for helping improve **GeminiClean**!
+Thanks for helping improve **AI Meta Chopper** (repo: `Bas1cVisuals/GeminiClean`)!
 
 ## Local Setup
 

@@ -224,7 +224,7 @@ class CompareCanvas(QWidget):
             f.setBold(True)
             p.setFont(f)
             p.setPen(QColor("#E7ECF4"))
-            p.drawText(QRectF(box.x(), box.y() + 56, box.width(), 28), Qt.AlignmentFlag.AlignCenter, "Drop Gemini Images or Folder Here")
+            p.drawText(QRectF(box.x(), box.y() + 56, box.width(), 28), Qt.AlignmentFlag.AlignCenter, "Drop Gemini / AI Images or Folder Here")
 
             f2 = QFont("Segoe UI", 10)
             p.setFont(f2)
@@ -232,7 +232,7 @@ class CompareCanvas(QWidget):
             p.drawText(
                 QRectF(box.x() + 18, box.y() + 92, box.width() - 36, 52),
                 Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap,
-                "PNG · JPG · WEBP · TIFF · BMP\nAuto-detects corner sparkle & cleans C2PA / XMP / EXIF AI metadata",
+                "AI Meta Chopper · Local sparkle removal & deep\nC2PA / JUMBF / XMP / EXIF / PNG metadata stripping",
             )
             p.end()
             return

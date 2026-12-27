@@ -1,9 +1,9 @@
-; GeminiClean Inno Setup 6 Installer Script
-#define MyAppName "GeminiClean"
-#define MyAppVersion "0.1.0-alpha"
+; AI Meta Chopper Inno Setup 6 Installer Script
+#define MyAppName "AI Meta Chopper"
+#define MyAppVersion "0.2.0-alpha"
 #define MyAppPublisher "BAS1C VISUALS"
 #define MyAppURL "https://github.com/Bas1cVisuals/GeminiClean"
-#define MyAppExeName "GeminiClean.exe"
+#define MyAppExeName "AI-Meta-Chopper.exe"
 
 [Setup]
 AppId={{8F9B3C4E-6D21-4B7A-9C35-2F7D4E8A1B60}
@@ -18,7 +18,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=output
-OutputBaseFilename=GeminiClean-Setup-v{#MyAppVersion}
+OutputBaseFilename=AI-Meta-Chopper-Setup-v{#MyAppVersion}
 SetupIconFile=..\assets\icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/ultra64
@@ -33,7 +33,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "..\dist\GeminiClean-Portable-v{#MyAppVersion}.exe"; DestDir: "{app}"; DestName: "{#MyAppExeName}"; Flags: ignoreversion
+Source: "..\dist\AI-Meta-Chopper-Portable-v{#MyAppVersion}.exe"; DestDir: "{app}"; DestName: "{#MyAppExeName}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

@@ -2,12 +2,12 @@
 setlocal
 cd /d "%~dp0"
 
-set VER=0.1.0-alpha
-echo Building GeminiClean v%VER% ...
+set VER=0.2.0-alpha
+echo Building AI Meta Chopper v%VER% ...
 
 python -m PyInstaller ^
   --noconfirm --clean --onefile --windowed ^
-  --name "GeminiClean-Portable-v%VER%" ^
+  --name "AI-Meta-Chopper-Portable-v%VER%" ^
   --icon "assets\icon.ico" ^
   --add-data "assets;assets" ^
   --exclude-module scipy ^

@@ -1,4 +1,4 @@
-"""Calm, low-glare obsidian/slate QSS design system for GeminiClean."""
+"""Calm, low-glare obsidian/slate QSS design system for AI Meta Chopper."""
 
 COLORS = {
     "bg_canvas": "#0E1015",
@@ -40,6 +40,18 @@ QFrame#card {
     background-color: #181C25;
     border: 1px solid #242B39;
     border-radius: 10px;
+}
+
+QFrame#modeTip {
+    background-color: rgba(124, 130, 240, 0.08);
+    border: 1px solid rgba(124, 130, 240, 0.28);
+    border-radius: 9px;
+}
+
+QFrame#roadmapCard {
+    background-color: rgba(79, 179, 224, 0.07);
+    border: 1px solid rgba(79, 179, 224, 0.26);
+    border-radius: 9px;
 }
 
 QLabel#title {
@@ -98,6 +110,52 @@ QLabel#badgeNeutral {
     padding: 3px 9px;
     font-size: 11px;
     font-weight: 600;
+}
+
+QLabel#badgeDanger {
+    background-color: rgba(223, 107, 117, 0.14);
+    border: 1px solid rgba(223, 107, 117, 0.40);
+    color: #F49AA2;
+    border-radius: 9px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+QLabel#badgeInfo {
+    background-color: rgba(79, 179, 224, 0.14);
+    border: 1px solid rgba(79, 179, 224, 0.36);
+    color: #82CCF0;
+    border-radius: 9px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+QPushButton#supportBtn {
+    background-color: rgba(219, 97, 162, 0.14);
+    border: 1px solid rgba(219, 97, 162, 0.36);
+    color: #F0A6CB;
+    font-weight: 700;
+    padding: 6px 12px;
+}
+
+QPushButton#supportBtn:hover {
+    background-color: rgba(219, 97, 162, 0.24);
+    border-color: rgba(219, 97, 162, 0.52);
+}
+
+QLabel:disabled {
+    color: #565F73;
+}
+
+QSlider:disabled::sub-page:horizontal {
+    background: #2B3242;
+}
+
+QSlider:disabled::handle:horizontal {
+    background: #5C6475;
+    border-color: #3B4254;
 }
 
 QPushButton {

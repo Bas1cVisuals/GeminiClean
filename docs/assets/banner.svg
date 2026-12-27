@@ -1,56 +1,56 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="GeminiClean — Gemini Sparkle Remover and AI Metadata Cleaner">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="AI Meta Chopper — Gemini Sparkle &amp; All-AI Metadata Cleaner">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0E1015"/>
-      <stop offset="100%" stop-color="#121622"/>
+      <stop offset="0%" stop-color="#0D0F16"/>
+      <stop offset="100%" stop-color="#131826"/>
     </linearGradient>
-    <radialGradient id="g1" cx="18%" cy="22%" r="55%">
-      <stop offset="0%" stop-color="#7C82F0" stop-opacity="0.26"/>
-      <stop offset="100%" stop-color="#7C82F0" stop-opacity="0"/>
+    <radialGradient id="g1" cx="16%" cy="20%" r="55%">
+      <stop offset="0%" stop-color="#8A8EF7" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#8A8EF7" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="g2" cx="85%" cy="80%" r="55%">
-      <stop offset="0%" stop-color="#3FC08A" stop-opacity="0.20"/>
-      <stop offset="100%" stop-color="#3FC08A" stop-opacity="0"/>
+    <radialGradient id="g2" cx="86%" cy="80%" r="55%">
+      <stop offset="0%" stop-color="#38D399" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#38D399" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="acc" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#A5AAFA"/>
-      <stop offset="55%" stop-color="#72BCE8"/>
-      <stop offset="100%" stop-color="#5CE0AA"/>
+      <stop offset="0%" stop-color="#A8ACFF"/>
+      <stop offset="52%" stop-color="#5CC0ED"/>
+      <stop offset="100%" stop-color="#4BE0A8"/>
     </linearGradient>
     <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
-      <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#FFFFFF" stroke-opacity="0.025" stroke-width="1"/>
+      <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#FFFFFF" stroke-opacity="0.028" stroke-width="1"/>
     </pattern>
   </defs>
-  <rect x="2" y="2" width="1196" height="356" rx="22" fill="url(#bg)" stroke="#262F42" stroke-width="2"/>
+  <rect x="2" y="2" width="1196" height="356" rx="22" fill="url(#bg)" stroke="#2A3347" stroke-width="2"/>
   <rect x="2" y="2" width="1196" height="356" rx="22" fill="url(#grid)"/>
   <rect x="2" y="2" width="1196" height="356" rx="22" fill="url(#g1)"/>
   <rect x="2" y="2" width="1196" height="356" rx="22" fill="url(#g2)"/>
 
-  <rect x="68" y="54" width="276" height="28" rx="14" fill="#17231E" stroke="#2B5F4A"/>
-  <circle cx="85" cy="68" r="4" fill="#3FC08A"/>
-  <text x="97" y="72.5" fill="#7BE4B6" font-family="Segoe UI, Inter, sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.5">EARLY RELEASE · v0.1.0-alpha · MIT</text>
+  <rect x="68" y="48" width="330" height="28" rx="14" fill="#132920" stroke="#2D6A50"/>
+  <circle cx="85" cy="62" r="4" fill="#38D399"/>
+  <text x="97" y="66.5" fill="#7DE6BC" font-family="Segoe UI, Inter, sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.5">BUILD v0.2.0-alpha · CALIBRATED · MIT</text>
 
-  <g transform="translate(68, 108)">
-    <rect width="84" height="84" rx="22" fill="#141824" stroke="#303A52" stroke-width="2"/>
-    <path d="M42 14 C46 31 53 38 70 42 C53 46 46 53 42 70 C38 53 31 46 14 42 C31 38 38 31 42 14 Z" fill="url(#acc)"/>
-    <line x1="21" y1="63" x2="63" y2="21" stroke="#141824" stroke-width="7" stroke-linecap="round"/>
-    <line x1="21" y1="63" x2="63" y2="21" stroke="#F1F5F9" stroke-width="3.6" stroke-linecap="round"/>
+  <g transform="translate(68, 102)">
+    <rect width="88" height="88" rx="22" fill="#161A26" stroke="#334059" stroke-width="2"/>
+    <path d="M44 13 C48 31 56 39 74 44 C56 49 48 57 44 75 C40 57 32 49 14 44 C32 39 40 31 44 13 Z" fill="url(#acc)"/>
+    <line x1="18" y1="70" x2="70" y2="18" stroke="#161A26" stroke-width="9" stroke-linecap="round"/>
+    <line x1="20" y1="68" x2="68" y2="20" stroke="#F8FAFC" stroke-width="4" stroke-linecap="round"/>
   </g>
 
-  <text x="174" y="152" fill="#F1F5F9" font-family="Segoe UI, Inter, sans-serif" font-size="54" font-weight="800" letter-spacing="-1.4">GeminiClean</text>
-  <text x="176" y="186" fill="url(#acc)" font-family="Segoe UI, Inter, sans-serif" font-size="20" font-weight="600">Dynamic Gemini Sparkle Remover &amp; AI Metadata Cleaner</text>
+  <text x="178" y="148" fill="#F8FAFC" font-family="Segoe UI, Inter, sans-serif" font-size="52" font-weight="800" letter-spacing="-1.4">AI Meta Chopper</text>
+  <text x="180" y="184" fill="url(#acc)" font-family="Segoe UI, Inter, sans-serif" font-size="20" font-weight="600">Gemini Watermark Remover &amp; All-AI Metadata / EXIF / C2PA Cleaner</text>
 
-  <text x="68" y="236" fill="#9AA4B7" font-family="Segoe UI, Inter, sans-serif" font-size="18">Auto-detects corner Gemini logos across PNG, JPG, WEBP, TIFF &amp; BMP — restores pixels with</text>
-  <text x="68" y="264" fill="#9AA4B7" font-family="Segoe UI, Inter, sans-serif" font-size="18">Reverse Alpha-Blending + Hybrid Inpainting and strips C2PA, XMP, EXIF &amp; PNG AI chunks offline.</text>
+  <text x="68" y="236" fill="#A0ABBE" font-family="Segoe UI, Inter, sans-serif" font-size="17.5">Calibrated on real Gemini 48px &amp; 96px outputs (0.09 mean error). Chops visible AI logos</text>
+  <text x="68" y="264" fill="#A0ABBE" font-family="Segoe UI, Inter, sans-serif" font-size="17.5">and strips C2PA, JUMBF, XMP, EXIF, IPTC &amp; PNG chunks — 100% local, zero uploads.</text>
 
-  <g transform="translate(68, 294)" font-family="Segoe UI, Inter, sans-serif" font-size="12" font-weight="700">
-    <rect x="0" y="0" width="154" height="30" rx="15" fill="#181C25" stroke="#2D364B"/>
-    <text x="77" y="19.5" text-anchor="middle" fill="#D9E0EC">50+ dB Recovery</text>
-    <rect x="166" y="0" width="176" height="30" rx="15" fill="#181C25" stroke="#2D364B"/>
-    <text x="254" y="19.5" text-anchor="middle" fill="#D9E0EC">C2PA · XMP · EXIF</text>
-    <rect x="354" y="0" width="170" height="30" rx="15" fill="#181C25" stroke="#2D364B"/>
-    <text x="439" y="19.5" text-anchor="middle" fill="#D9E0EC">Live Split Slider</text>
-    <rect x="536" y="0" width="180" height="30" rx="15" fill="#16231D" stroke="#2B5F4A"/>
-    <text x="626" y="19.5" text-anchor="middle" fill="#7BE4B6">100% Offline Local</text>
+  <g transform="translate(68, 296)" font-family="Segoe UI, Inter, sans-serif" font-size="12" font-weight="700">
+    <rect x="0" y="0" width="166" height="30" rx="15" fill="#181C26" stroke="#303A50"/>
+    <text x="83" y="19.5" text-anchor="middle" fill="#E2E8F0">0.09 Mean Error</text>
+    <rect x="178" y="0" width="194" height="30" rx="15" fill="#181C26" stroke="#303A50"/>
+    <text x="275" y="19.5" text-anchor="middle" fill="#E2E8F0">C2PA · XMP · EXIF</text>
+    <rect x="384" y="0" width="166" height="30" rx="15" fill="#181C26" stroke="#303A50"/>
+    <text x="467" y="19.5" text-anchor="middle" fill="#E2E8F0">Web + Desktop</text>
+    <rect x="562" y="0" width="212" height="30" rx="15" fill="#192136" stroke="#3C4E78"/>
+    <text x="668" y="19.5" text-anchor="middle" fill="#A5B4FC">Next: Video &amp; GIF</text>
   </g>
 </svg>

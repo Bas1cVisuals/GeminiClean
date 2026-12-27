@@ -1,6 +1,6 @@
 # Security & Privacy Policy
 
-GeminiClean processes **100% of images locally on your computer** — zero uploads, zero accounts, zero analytics, and zero background network calls.
+**AI Meta Chopper** (formerly GeminiClean) processes **100% of images locally on your computer or browser** — zero uploads, zero accounts, zero analytics, and zero background network calls.
 
 ## Built-In Safety Guarantees
 

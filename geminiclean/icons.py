@@ -1,4 +1,4 @@
-"""Procedural SVG vector icons for GeminiClean (crisp at 1x and high-DPI)."""
+"""Procedural SVG vector icons & AI Meta Chopper brand icon (crisp at 1x and high-DPI)."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from PySide6.QtSvg import QSvgRenderer
 
 _PATHS = {
     "sparkle": '<path d="M12 2.5C12.9 7.8 16.2 11.1 21.5 12C16.2 12.9 12.9 16.2 12 21.5C11.1 16.2 7.8 12.9 2.5 12C7.8 11.1 11.1 7.8 12 2.5Z"/>',
+    "chop": '<path d="M14.5 3 21 9.5l-9.2 9.2a2.2 2.2 0 0 1-3.1 0L5.3 15.3a2.2 2.2 0 0 1 0-3.1L14.5 3Z"/><path d="m11 6.5 6.5 6.5M3 21l4.2-4.2"/>',
     "plus": '<path d="M12 5v14M5 12h14"/>',
     "folder": '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
     "image": '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m21 15-4.5-4.5L7 20"/>',
@@ -24,11 +25,13 @@ _PATHS = {
     "sliders": '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
     "check": '<path d="m5 12.5 4.8 4.8L19.2 7.2"/>',
     "reset": '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+    "heart": '<path d="M12 20.5s-7.5-4.7-9.2-9.2A5.3 5.3 0 0 1 12 6.2a5.3 5.3 0 0 1 9.2 5.1c-1.7 4.5-9.2 9.2-9.2 9.2Z"/>',
+    "film": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 12h18"/>',
 }
 
 
 def make_svg_icon(name: str, color: str = "#CBD5E1", size: int = 18) -> QIcon:
-    body = _PATHS.get(name, _PATHS["sparkle"])
+    body = _PATHS.get(name, _PATHS["chop"])
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
         f'fill="none" stroke="{color}" stroke-width="1.9" '
@@ -47,21 +50,27 @@ def make_svg_icon(name: str, color: str = "#CBD5E1", size: int = 18) -> QIcon:
 APP_ICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#141824"/>
-      <stop offset="100%" stop-color="#0C0E14"/>
+      <stop offset="0%" stop-color="#171A26"/>
+      <stop offset="100%" stop-color="#0B0D13"/>
     </linearGradient>
     <linearGradient id="acc" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#7C82F0"/>
-      <stop offset="55%" stop-color="#5BA8D8"/>
-      <stop offset="100%" stop-color="#3FC08A"/>
+      <stop offset="0%" stop-color="#8A8EF7"/>
+      <stop offset="50%" stop-color="#4FB3E0"/>
+      <stop offset="100%" stop-color="#38D399"/>
+    </linearGradient>
+    <linearGradient id="blade" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#A7B6CC"/>
     </linearGradient>
   </defs>
-  <rect x="10" y="10" width="236" height="236" rx="56" fill="url(#bg)" stroke="#2A3244" stroke-width="6"/>
-  <path d="M128 46 C138 96 160 118 210 128 C160 138 138 160 128 210 C118 160 96 138 46 128 C96 118 118 96 128 46 Z" fill="url(#acc)"/>
-  <line x1="68" y1="188" x2="188" y2="68" stroke="#0C0E14" stroke-width="20" stroke-linecap="round"/>
-  <line x1="68" y1="188" x2="188" y2="68" stroke="#E6EAF2" stroke-width="10" stroke-linecap="round"/>
-  <circle cx="192" cy="192" r="24" fill="#132A22" stroke="#3FC08A" stroke-width="5"/>
-  <path d="M181 192 L189 200 L204 184" fill="none" stroke="#3FC08A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="10" y="10" width="236" height="236" rx="56" fill="url(#bg)" stroke="#2F3950" stroke-width="6"/>
+  <path d="M128 42 C138 94 162 118 214 128 C162 138 138 162 128 214 C118 162 94 138 42 128 C94 118 118 94 128 42 Z" fill="url(#acc)" opacity="0.94"/>
+  <!-- Diagonal clean slice ("chop") across sparkle -->
+  <line x1="50" y1="206" x2="206" y2="50" stroke="#0B0D13" stroke-width="26" stroke-linecap="round"/>
+  <line x1="54" y1="202" x2="202" y2="54" stroke="url(#blade)" stroke-width="11" stroke-linecap="round"/>
+  <!-- Verified clean badge -->
+  <circle cx="192" cy="192" r="28" fill="#102920" stroke="#38D399" stroke-width="6"/>
+  <path d="M179 192 L188 201 L206 183" fill="none" stroke="#38D399" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>"""
 
 

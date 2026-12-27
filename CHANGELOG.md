@@ -1,14 +1,16 @@
 # Changelog
 
-## v0.1.0-alpha (Early Release) — 2026-12-27
+## v0.2.0-alpha (AI Meta Chopper Rebrand) — 2026-12-27
 
-- **Multi-scale Gemini Sparkle Detector** — Detects classic 4-point concave diamond/star Gemini & Imagen corner watermarks (48px, 96px, and resized scales) across all 4 corners with symmetry & contrast verification.
-- **Dual Removal Engine + Hybrid Mode** — Mathematical Reverse Alpha-Blending, Hybrid edge-rim polish (`50.14 dB` verified synthetic recovery), and Telea + Navier-Stokes Smart Inpainting for opaque/colored logos.
-- **Deep AI Metadata Cleaner** — Audits and strips `C2PA/JUMBF` (`caBX`, `jumb`, `APP11`), `XMP` (`DigitalSourceType`, `trainedAlgorithmicMedia`), `EXIF`, `IPTC`, `COM` comments, and PNG text chunks (`tEXt`, `iTXt`, `zTXt`), with optional ICC color profile preservation.
-- **Dynamic Studio UI** — Interactive Before/After split-slider comparator, zoom (`Fit` / `2×` / scroll wheel), detection box overlay, manual brush mask painter, live debounced sliders, batch folder queue, and atomic clean saves.
-- **Windows Builds** — Portable single-file EXE & Inno Setup 6 installer (`SHA256SUMS.txt`).
+- **Full Rebrand to AI Meta Chopper** — New blade-slicing-sparkle + mint check brand icon, refreshed `v0.2.0-alpha` banner, updated desktop window, web app, README, Privacy Policy, portable EXE (`AI-Meta-Chopper-Portable-v0.2.0-alpha.exe`), and installer (`AI-Meta-Chopper-Setup-v0.2.0-alpha.exe`).
+- **Prominent, Settings-Adaptive UI (Desktop + Web)**
+  - Live **Mode Guide Card** dynamically explains `Auto`, `Reverse Alpha`, `Hybrid`, and `Smart Fill`.
+  - Controls adapt automatically: `Alpha Strength` pauses in `Smart Fill`, `Inpaint Radius` pauses in pure `Reverse Alpha`, `JPEG / WEBP Quality` dims/hides on lossless `PNG`, Brush banner/controls appear only when `Brush` is enabled, and a live output preview shows `<name>_chopped.<ext>`.
+  - Added prominent **AI Risk Pills** (`C2PA`, `XMP`, `EXIF`, `Chunks`) and live **Sparkle Confidence meter**.
+- **Real-World Gemini Calibration (`gemini_alpha_96.png`)** — Exact symmetrized reference map extracted from real `1024×1024` & `2000×2000` Gemini pairs, top-6 suppressed peak search, and white-overlay saturation verification (`0.09` web / `0.16` Python mean error on 2K artwork; `1.47` / `1.12` on 1K).
+- **UPI Support Option (India)** — Added configurable `SUPPORT_UPI_ID` / `support.upiId` alongside Patreon and GitHub Sponsors (`upi://pay` deep link + Copy ID button once configured).
+- **Next Build Roadmap (`v0.3`)** — Highlighted upcoming **Video & GIF (`MP4`, `WEBM`, `MOV`, `GIF`)** frame-by-frame chopping.
 
-### Planned (v0.2.0)
-- Real-world sample tuning pack for newly styled Gemini / Veo / Imagen stamps.
-- Optional HEIC / AVIF input/output support.
-- Drag-box crop/erase tool & undo/redo history for manual brush strokes.
+## v0.1.0-alpha (Early Release as GeminiClean) — 2026-12-27
+
+- Multi-scale Gemini Sparkle Detector, Reverse Alpha-Blending + Hybrid + Smart Inpaint engine, Deep AI Metadata Cleaner (`C2PA/JUMBF`, `XMP`, `EXIF`, `IPTC`, `PNG` chunks), interactive split-slider PySide6 studio, 100% client-side Web App, and Windows Portable + Inno Setup 6 builds.

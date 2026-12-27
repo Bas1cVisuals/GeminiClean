@@ -1,17 +1,20 @@
-"""GeminiClean main studio window — dynamic real-time watermark & AI metadata cleaner."""
+"""AI Meta Chopper main studio window — prominent, settings-adaptive watermark & AI metadata cleaner."""
 
 from __future__ import annotations
 
 import os
+import urllib.parse
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from PySide6.QtCore import Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtCore import Qt, QThread, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QCheckBox,
     QComboBox,
+    QDialog,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -24,6 +27,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QProgressBar,
     QPushButton,
+    QScrollArea,
     QSlider,
     QTableWidget,
     QTableWidgetItem,
@@ -32,7 +36,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from geminiclean import APP_NAME, APP_SUBTITLE, APP_VERSION
+from geminiclean import (
+    APP_NAME,
+    APP_SUBTITLE,
+    APP_VERSION,
+    SUPPORT_PATREON,
+    SUPPORT_SPONSORS,
+    SUPPORT_UPI_ID,
+    SUPPORT_UPI_NAME,
+)
 from geminiclean.canvas import CompareCanvas
 from geminiclean.detector import DetectionResult, detect_watermark
 from geminiclean.icons import make_svg_icon
@@ -47,10 +59,122 @@ from geminiclean.pipeline import (
 )
 from geminiclean.remover import RemoveOptions, remove_watermark
 
+MODE_TIPS = {
+    "auto": (
+        "Auto · Best Balance",
+        "Calibrated Gemini alpha-inversion on translucent corner sparkles, plus automatic rim polish or Telea/NS fill fallback.",
+    ),
+    "alpha": (
+        "Reverse Alpha · Zero Blur",
+        "Solves I = α·L + (1−α)·O directly with the measured Gemini sparkle map. Ideal for pure translucent marks — tune Alpha Strength if edges look faint.",
+    ),
+    "hybrid": (
+        "Hybrid · Alpha + Rim Polish",
+        "Inverts the sparkle mathematically, then polishes JPEG ringing around the diamond transition rim. Best quality on compressed screenshots & wallpapers.",
+    ),
+    "inpaint": (
+        "Smart Fill · Opaque / Colored Logos",
+        "Uses feathered Telea + Navier-Stokes inpainting. Alpha Strength is paused; adjust Mask Padding and Inpaint Radius for smooth texture blending.",
+    ),
+}
+
+CORNER_TIPS = {
+    "auto": "Scans all 4 corners (Bottom-Right first) with canonical 48px/96px Gemini priors.",
+    "bottom-right": "Fastest mode — locks search to Google Gemini's default bottom-right corner.",
+    "bottom-left": "Locks search to bottom-left corner (useful for rotated/mirrored exports).",
+    "top-right": "Locks search to top-right corner.",
+    "top-left": "Locks search to top-left corner.",
+}
+
+
+class SupportDialog(QDialog):
+    """Clean support dialog with Patreon, GitHub Sponsors & optional UPI (India)."""
+
+    def __init__(self, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(f"Support {APP_NAME}")
+        self.setFixedWidth(440)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(18, 18, 18, 18)
+        lay.setSpacing(12)
+
+        hdr = QLabel(f"Keep {APP_NAME} 100% Free & Offline")
+        hdr.setStyleSheet("font-size:16px; font-weight:700; color:#F2F5FA;")
+        lay.addWidget(hdr)
+
+        sub = QLabel(
+            "Built independently by BAS1C VISUALS (Ritesh Bera). "
+            "Your support funds the upcoming Video & GIF (MP4, WEBM, MOV, GIF) frame-by-frame chopper."
+        )
+        sub.setWordWrap(True)
+        sub.setObjectName("muted")
+        lay.addWidget(sub)
+
+        btn_p = QPushButton("  Support on Patreon (RiteshBera)")
+        btn_p.setObjectName("supportBtn")
+        btn_p.setIcon(make_svg_icon("heart", "#F0A6CB", 15))
+        btn_p.setMinimumHeight(38)
+        btn_p.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(SUPPORT_PATREON)))
+        lay.addWidget(btn_p)
+
+        btn_g = QPushButton("  Sponsor @Bas1cVisuals on GitHub")
+        btn_g.setMinimumHeight(38)
+        btn_g.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(SUPPORT_SPONSORS)))
+        lay.addWidget(btn_g)
+
+        upi_card = QFrame()
+        upi_card.setObjectName("card")
+        ul = QVBoxLayout(upi_card)
+        ul.setContentsMargins(12, 10, 12, 10)
+        ul.setSpacing(7)
+
+        ut = QLabel("UPI SUPPORT (INDIA)")
+        ut.setObjectName("eyebrow")
+        ul.addWidget(ut)
+
+        upi_id = SUPPORT_UPI_ID.strip()
+        if upi_id:
+            id_lbl = QLabel(f"UPI ID: {upi_id}")
+            id_lbl.setStyleSheet("font-size:13px; font-weight:700; color:#7CE6BA;")
+            id_lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            ul.addWidget(id_lbl)
+
+            row = QHBoxLayout()
+            params = urllib.parse.urlencode({"pa": upi_id, "pn": SUPPORT_UPI_NAME, "cu": "INR"})
+            btn_open = QPushButton("Open UPI App")
+            btn_open.setObjectName("successBtn")
+            btn_open.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(f"upi://pay?{params}")))
+            btn_copy = QPushButton("Copy UPI ID")
+            btn_copy.clicked.connect(lambda: self._copy_upi(upi_id, btn_copy))
+            row.addWidget(btn_open, 1)
+            row.addWidget(btn_copy, 1)
+            ul.addLayout(row)
+        else:
+            note = QLabel(
+                "UPI ID not configured in this build yet. "
+                "To enable one-click UPI payments (GPay / PhonePe / Paytm), set "
+                "SUPPORT_UPI_ID in geminiclean/__init__.py."
+            )
+            note.setWordWrap(True)
+            note.setObjectName("muted")
+            ul.addWidget(note)
+
+        lay.addWidget(upi_card)
+
+        close_btn = QPushButton("Close")
+        close_btn.clicked.connect(self.accept)
+        lay.addWidget(close_btn, alignment=Qt.AlignmentFlag.AlignRight)
+
+    @staticmethod
+    def _copy_upi(upi_id: str, btn: QPushButton) -> None:
+        QApplication.clipboard().setText(upi_id)
+        btn.setText("Copied!")
+        QTimer.singleShot(1800, lambda: btn.setText("Copy UPI ID"))
+
 
 class BatchWorker(QThread):
-    progress = Signal(int, int, str)  # done, total, filename
-    item_done = Signal(str, str, int, int, str)  # src, dst, before_ai, after_ai, method
+    progress = Signal(int, int, str)
+    item_done = Signal(str, str, int, int, str)
     item_error = Signal(str, str)
     finished_all = Signal(int, int)
 
@@ -59,6 +183,7 @@ class BatchWorker(QThread):
         paths: List[Path],
         out_dir: Path,
         options: RemoveOptions,
+        strip_metadata: bool,
         keep_icc: bool,
         suffix: str,
         out_fmt: str,
@@ -68,6 +193,7 @@ class BatchWorker(QThread):
         self.paths = paths
         self.out_dir = out_dir
         self.options = options
+        self.strip_metadata = strip_metadata
         self.keep_icc = keep_icc
         self.suffix = suffix
         self.out_fmt = out_fmt
@@ -84,7 +210,7 @@ class BatchWorker(QThread):
                     p,
                     self.out_dir,
                     options=self.options,
-                    strip_metadata=True,
+                    strip_metadata=self.strip_metadata,
                     keep_icc=self.keep_icc,
                     suffix=self.suffix,
                     output_format=self.out_fmt,
@@ -109,8 +235,8 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle(f"{APP_NAME} v{APP_VERSION} — {APP_SUBTITLE}")
-        self.resize(1320, 820)
-        self.setMinimumSize(1020, 680)
+        self.resize(1360, 840)
+        self.setMinimumSize(1060, 700)
         self.setAcceptDrops(True)
 
         self._paths: List[Path] = []
@@ -123,16 +249,15 @@ class MainWindow(QMainWindow):
         self._batch_worker: Optional[BatchWorker] = None
         self._item_status: Dict[str, str] = {}
 
-        default_out = Path.home() / "Pictures" / "GeminiClean"
-        self._output_dir = default_out
+        self._output_dir = Path.home() / "Pictures" / APP_NAME
 
-        # Debounce timer for live slider updates (instant feel without UI stutter)
         self._live_timer = QTimer(self)
         self._live_timer.setSingleShot(True)
         self._live_timer.setInterval(95)
         self._live_timer.timeout.connect(self._recompute_preview)
 
         self._build_ui()
+        self._sync_adaptive_ui()
 
     # ------------------------------------------------------------ UI layout
     def _build_ui(self) -> None:
@@ -152,7 +277,7 @@ class MainWindow(QMainWindow):
         tb.setSpacing(10)
 
         logo_lbl = QLabel()
-        logo_lbl.setPixmap(make_svg_icon("sparkle", "#8C92F6", 20).pixmap(20, 20))
+        logo_lbl.setPixmap(make_svg_icon("chop", "#8C92F6", 22).pixmap(22, 22))
         tb.addWidget(logo_lbl)
 
         title_col = QVBoxLayout()
@@ -163,11 +288,14 @@ class MainWindow(QMainWindow):
         t.setObjectName("title")
         ver = QLabel(f"v{APP_VERSION}")
         ver.setObjectName("badgeVer")
+        roadmap = QLabel("Next: Video & GIF")
+        roadmap.setObjectName("badgeInfo")
         trow.addWidget(t)
         trow.addWidget(ver)
+        trow.addWidget(roadmap)
         trow.addStretch()
         title_col.addLayout(trow)
-        sub = QLabel("Local, private Gemini sparkle remover & AI metadata stripper (C2PA · XMP · EXIF · PNG)")
+        sub = QLabel("Calibrated Gemini sparkle remover & deep AI metadata chopper (C2PA · JUMBF · XMP · EXIF · PNG)")
         sub.setObjectName("muted")
         title_col.addWidget(sub)
         tb.addLayout(title_col)
@@ -177,6 +305,12 @@ class MainWindow(QMainWindow):
         self.badge_privacy = QLabel("100% Offline · Zero Uploads")
         self.badge_privacy.setObjectName("badgeClean")
         tb.addWidget(self.badge_privacy)
+
+        btn_sup = QPushButton(" Support / UPI")
+        btn_sup.setObjectName("supportBtn")
+        btn_sup.setIcon(make_svg_icon("heart", "#F0A6CB", 14))
+        btn_sup.clicked.connect(self._open_support)
+        tb.addWidget(btn_sup)
 
         outer.addWidget(topbar)
 
@@ -197,7 +331,7 @@ class MainWindow(QMainWindow):
         sl.setContentsMargins(12, 7, 12, 7)
         sl.setSpacing(10)
 
-        self.lbl_status = QLabel("Ready — drop any Gemini image or folder to inspect watermark & AI metadata.")
+        self.lbl_status = QLabel("Ready — drop any Gemini or AI image or folder to inspect watermark & metadata.")
         self.lbl_status.setObjectName("muted")
         sl.addWidget(self.lbl_status, 1)
 
@@ -211,6 +345,7 @@ class MainWindow(QMainWindow):
 
         self.progress = QProgressBar()
         self.progress.setFixedWidth(140)
+        self.progress.setTextVisible(False)
         self.progress.setVisible(False)
         sl.addWidget(self.progress)
 
@@ -219,7 +354,7 @@ class MainWindow(QMainWindow):
     def _build_left_queue(self) -> QFrame:
         panel = QFrame()
         panel.setObjectName("panel")
-        panel.setFixedWidth(250)
+        panel.setFixedWidth(252)
         lay = QVBoxLayout(panel)
         lay.setContentsMargins(10, 10, 10, 10)
         lay.setSpacing(8)
@@ -256,6 +391,27 @@ class MainWindow(QMainWindow):
         self.queue_list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.queue_list.currentRowChanged.connect(self._on_select_row)
         lay.addWidget(self.queue_list, 1)
+
+        # Next Build Roadmap Card
+        rm = QFrame()
+        rm.setObjectName("roadmapCard")
+        rml = QVBoxLayout(rm)
+        rml.setContentsMargins(9, 8, 9, 8)
+        rml.setSpacing(3)
+        rh = QHBoxLayout()
+        ri = QLabel()
+        ri.setPixmap(make_svg_icon("film", "#82CCF0", 14).pixmap(14, 14))
+        rt = QLabel("NEXT BUILD · v0.3")
+        rt.setStyleSheet("font-size:10px; font-weight:700; color:#82CCF0; letter-spacing:0.6px;")
+        rh.addWidget(ri)
+        rh.addWidget(rt)
+        rh.addStretch()
+        rml.addLayout(rh)
+        rb = QLabel("Video & GIF Chopper — MP4, WEBM, MOV & GIF frame-by-frame watermark & metadata cleaning.")
+        rb.setWordWrap(True)
+        rb.setStyleSheet("font-size:11px; color:#A8B6CC;")
+        rml.addWidget(rb)
+        lay.addWidget(rm)
 
         out_card = QFrame()
         out_card.setObjectName("card")
@@ -328,9 +484,9 @@ class MainWindow(QMainWindow):
         self.btn_brush.toggled.connect(self._toggle_brush)
         bl.addWidget(self.btn_brush)
 
-        b_clr_mask = QPushButton("Clear Mask")
-        b_clr_mask.clicked.connect(lambda: self.canvas.clear_manual_mask())
-        bl.addWidget(b_clr_mask)
+        self.btn_clr_mask = QPushButton("Clear Mask")
+        self.btn_clr_mask.clicked.connect(lambda: self.canvas.clear_manual_mask())
+        bl.addWidget(self.btn_clr_mask)
 
         b_fit = QPushButton("Fit")
         b_fit.setFixedWidth(44)
@@ -343,6 +499,55 @@ class MainWindow(QMainWindow):
 
         lay.addWidget(bar)
 
+        # Prominent live AI Risk / Detection Confidence Strip
+        risk_bar = QFrame()
+        risk_bar.setObjectName("card")
+        rl = QHBoxLayout(risk_bar)
+        rl.setContentsMargins(11, 6, 11, 6)
+        rl.setSpacing(8)
+
+        self.pill_c2pa = QLabel("C2PA: —")
+        self.pill_c2pa.setObjectName("badgeNeutral")
+        self.pill_xmp = QLabel("XMP: —")
+        self.pill_xmp.setObjectName("badgeNeutral")
+        self.pill_exif = QLabel("EXIF: —")
+        self.pill_exif.setObjectName("badgeNeutral")
+        self.pill_chunks = QLabel("PNG/Other: —")
+        self.pill_chunks.setObjectName("badgeNeutral")
+
+        rl.addWidget(self.pill_c2pa)
+        rl.addWidget(self.pill_xmp)
+        rl.addWidget(self.pill_exif)
+        rl.addWidget(self.pill_chunks)
+        rl.addStretch()
+
+        conf_lbl = QLabel("Sparkle Confidence")
+        conf_lbl.setStyleSheet("font-size:11px; color:#9AA4B7; font-weight:600;")
+        self.conf_bar = QProgressBar()
+        self.conf_bar.setRange(0, 100)
+        self.conf_bar.setValue(0)
+        self.conf_bar.setTextVisible(False)
+        self.conf_bar.setFixedWidth(96)
+        self.conf_bar.setFixedHeight(8)
+        self.lbl_conf = QLabel("0%")
+        self.lbl_conf.setStyleSheet("font-size:11.5px; font-weight:700; color:#8C92F6;")
+        rl.addWidget(conf_lbl)
+        rl.addWidget(self.conf_bar)
+        rl.addWidget(self.lbl_conf)
+
+        lay.addWidget(risk_bar)
+
+        # Adaptive brush cue (only shown when Brush Mask is active)
+        self.brush_banner = QFrame()
+        self.brush_banner.setObjectName("modeTip")
+        bbl = QHBoxLayout(self.brush_banner)
+        bbl.setContentsMargins(10, 5, 10, 5)
+        bt = QLabel("Brush Mask active — drag on the image to paint extra logos/text to erase. Turn off Brush Mask to drag the Split slider.")
+        bt.setStyleSheet("font-size:11.5px; color:#C7CBFD; font-weight:600;")
+        bbl.addWidget(bt)
+        self.brush_banner.setVisible(False)
+        lay.addWidget(self.brush_banner)
+
         self.canvas = CompareCanvas()
         self.canvas.files_dropped.connect(self.add_paths)
         self.canvas.mask_updated.connect(self._schedule_live_update)
@@ -352,25 +557,50 @@ class MainWindow(QMainWindow):
 
     def _build_right_sidebar(self) -> QTabWidget:
         tabs = QTabWidget()
-        tabs.setFixedWidth(340)
+        tabs.setFixedWidth(382)
 
-        # ---- Tab 1: Dynamic Cleaner Controls
+        # ---- Tab 1: Adaptive Cleaner Controls (scrollable body + pinned action footer)
+        tab_wrap = QWidget()
+        tw_lay = QVBoxLayout(tab_wrap)
+        tw_lay.setContentsMargins(0, 0, 0, 0)
+        tw_lay.setSpacing(0)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setStyleSheet("QScrollArea { background: transparent; }")
+
         t_clean = QWidget()
         cl = QVBoxLayout(t_clean)
-        cl.setContentsMargins(12, 9, 12, 10)
-        cl.setSpacing(6)
+        cl.setContentsMargins(12, 9, 14, 8)
+        cl.setSpacing(5)
 
-        # Engine & Corner
         mode_lbl = QLabel("REMOVAL ENGINE")
         mode_lbl.setObjectName("eyebrow")
         cl.addWidget(mode_lbl)
         self.cmb_mode = QComboBox()
-        self.cmb_mode.addItem("Auto (Best: Hybrid / Alpha / Inpaint)", "auto")
+        self.cmb_mode.addItem("Auto (Best: Hybrid / Alpha / Fill)", "auto")
         self.cmb_mode.addItem("Reverse Alpha-Blending (Zero Blur)", "alpha")
         self.cmb_mode.addItem("Hybrid (Reverse Alpha + Rim Polish)", "hybrid")
-        self.cmb_mode.addItem("Smart Inpaint (Opaque / Colored Logo)", "inpaint")
-        self.cmb_mode.currentIndexChanged.connect(self._schedule_live_update)
+        self.cmb_mode.addItem("Smart Fill (Opaque / Colored Logo)", "inpaint")
+        self.cmb_mode.currentIndexChanged.connect(self._on_mode_changed)
         cl.addWidget(self.cmb_mode)
+
+        # Adaptive Live Mode Explanation Card
+        self.mode_tip_card = QFrame()
+        self.mode_tip_card.setObjectName("modeTip")
+        mt = QVBoxLayout(self.mode_tip_card)
+        mt.setContentsMargins(9, 7, 9, 7)
+        mt.setSpacing(2)
+        self.lbl_mode_title = QLabel()
+        self.lbl_mode_title.setStyleSheet("font-size:11.5px; font-weight:700; color:#C7CBFD;")
+        self.lbl_mode_desc = QLabel()
+        self.lbl_mode_desc.setWordWrap(True)
+        self.lbl_mode_desc.setStyleSheet("font-size:11px; color:#A8B4CA;")
+        mt.addWidget(self.lbl_mode_title)
+        mt.addWidget(self.lbl_mode_desc)
+        cl.addWidget(self.mode_tip_card)
 
         c_lbl = QLabel("CORNER SEARCH")
         c_lbl.setObjectName("eyebrow")
@@ -384,22 +614,48 @@ class MainWindow(QMainWindow):
         self.cmb_corner.currentIndexChanged.connect(self._on_detect_param_changed)
         cl.addWidget(self.cmb_corner)
 
-        # Dynamic Sliders
-        self.sld_sens, self.lbl_sens = self._add_slider(cl, "Detection Sensitivity", 0, 100, 55, "%", self._on_detect_param_changed)
-        self.sld_alpha, self.lbl_alpha = self._add_slider(cl, "Alpha Strength", 40, 160, 100, "%", self._schedule_live_update)
-        self.sld_pad, self.lbl_pad = self._add_slider(cl, "Mask Edge Padding", 0, 10, 2, " px", self._schedule_live_update)
-        self.sld_rad, self.lbl_rad = self._add_slider(cl, "Inpaint Radius", 2, 14, 4, " px", self._schedule_live_update)
-        self.sld_brush, self.lbl_brush = self._add_slider(cl, "Manual Brush Size", 4, 60, 18, " px", self._on_brush_size)
+        self.lbl_corner_tip = QLabel()
+        self.lbl_corner_tip.setWordWrap(True)
+        self.lbl_corner_tip.setStyleSheet("font-size:10.5px; color:#8E98AC;")
+        cl.addWidget(self.lbl_corner_tip)
+
+        # Dynamic Adaptive Sliders
+        self.sld_sens, self.lbl_sens, self.lbl_sens_name = self._add_slider(
+            cl, "Detection Sensitivity", 0, 100, 55, "%", self._on_detect_param_changed
+        )
+        self.sld_alpha, self.lbl_alpha, self.lbl_alpha_name = self._add_slider(
+            cl, "Alpha Strength", 40, 160, 100, "%", self._schedule_live_update
+        )
+        self.sld_pad, self.lbl_pad, self.lbl_pad_name = self._add_slider(
+            cl, "Mask Edge Padding", 0, 10, 2, " px", self._schedule_live_update
+        )
+        self.sld_rad, self.lbl_rad, self.lbl_rad_name = self._add_slider(
+            cl, "Inpaint Radius", 2, 14, 4, " px", self._schedule_live_update
+        )
+        self.sld_brush, self.lbl_brush, self.lbl_brush_name = self._add_slider(
+            cl, "Manual Brush Size", 4, 60, 18, " px", self._on_brush_size
+        )
 
         self.chk_force = QCheckBox("Force remove at canonical corner if missed")
         self.chk_force.toggled.connect(self._schedule_live_update)
         cl.addWidget(self.chk_force)
 
+        # Metadata Cleaning Scope
+        meta_eb = QLabel("METADATA CLEANING SCOPE")
+        meta_eb.setObjectName("eyebrow")
+        cl.addWidget(meta_eb)
+
+        self.chk_strip = QCheckBox("Always strip C2PA · XMP · EXIF · IPTC · PNG")
+        self.chk_strip.setChecked(True)
+        self.chk_strip.setEnabled(False)
+        self.chk_strip.setToolTip("Outputs are always rebuilt from raw pixels to guarantee zero AI metadata leaks.")
+        cl.addWidget(self.chk_strip)
+
         self.chk_icc = QCheckBox("Keep ICC color profile (accurate colors)")
         self.chk_icc.setChecked(True)
         cl.addWidget(self.chk_icc)
 
-        # Output Format Row
+        # Export Settings
         out_eb = QLabel("EXPORT SETTINGS")
         out_eb.setObjectName("eyebrow")
         cl.addWidget(out_eb)
@@ -411,42 +667,61 @@ class MainWindow(QMainWindow):
         self.cmb_fmt.addItem("PNG (Lossless)", "png")
         self.cmb_fmt.addItem("JPEG (High Quality)", "jpg")
         self.cmb_fmt.addItem("WEBP", "webp")
-        self.txt_suffix = QLineEdit("_clean")
-        self.txt_suffix.setPlaceholderText("_clean")
-        self.txt_suffix.setFixedWidth(96)
+        self.cmb_fmt.currentIndexChanged.connect(self._sync_adaptive_ui)
+        self.txt_suffix = QLineEdit("_chopped")
+        self.txt_suffix.setPlaceholderText("_chopped")
+        self.txt_suffix.setFixedWidth(98)
         self.txt_suffix.setTextMargins(2, 0, 2, 0)
+        self.txt_suffix.textChanged.connect(self._update_filename_preview)
         fmt_row.addWidget(self.cmb_fmt, 1)
         fmt_row.addWidget(self.txt_suffix)
         cl.addLayout(fmt_row)
 
-        self.sld_qual, self.lbl_qual = self._add_slider(cl, "JPEG / WEBP Quality", 75, 100, 95, "", lambda: None)
+        self.sld_qual, self.lbl_qual, self.lbl_qual_name = self._add_slider(
+            cl, "JPEG / WEBP Quality", 75, 100, 95, "", lambda: None
+        )
+        self.lbl_fmt_note = QLabel("Output preview: —")
+        self.lbl_fmt_note.setStyleSheet("font-size:11px; color:#82CCF0;")
+        self.lbl_fmt_note.setWordWrap(True)
+        cl.addWidget(self.lbl_fmt_note)
 
         cl.addStretch()
+        scroll.setWidget(t_clean)
+        tw_lay.addWidget(scroll, 1)
 
-        # Action Buttons
-        self.btn_save = QPushButton("  Save Clean Image")
+        # Pinned action buttons (always visible, never clipped)
+        act_foot = QFrame()
+        act_foot.setStyleSheet("QFrame { border-top: 1px solid #202633; background: #13161D; border-bottom-left-radius: 10px; border-bottom-right-radius: 10px; }")
+        af = QVBoxLayout(act_foot)
+        af.setContentsMargins(12, 9, 12, 10)
+        af.setSpacing(6)
+
+        self.btn_save = QPushButton("  Chop && Save Image")
         self.btn_save.setObjectName("primary")
         self.btn_save.setIcon(make_svg_icon("save", "#FFFFFF", 16))
         self.btn_save.setMinimumHeight(36)
         self.btn_save.setEnabled(False)
         self.btn_save.clicked.connect(self._save_current)
-        cl.addWidget(self.btn_save)
+        af.addWidget(self.btn_save)
 
         row2 = QHBoxLayout()
         row2.setSpacing(6)
-        self.btn_batch = QPushButton(" Batch Clean All")
+        self.btn_batch = QPushButton(" Batch Chop All")
         self.btn_batch.setObjectName("successBtn")
         self.btn_batch.setIcon(make_svg_icon("batch", "#7CE6BA", 15))
+        self.btn_batch.setMinimumHeight(34)
         self.btn_batch.setEnabled(False)
         self.btn_batch.clicked.connect(self._run_batch)
         b_reset = QPushButton(" Reset")
         b_reset.setIcon(make_svg_icon("reset", "#9AA4B7", 14))
+        b_reset.setMinimumHeight(34)
         b_reset.clicked.connect(self._reset_controls)
         row2.addWidget(self.btn_batch, 1)
         row2.addWidget(b_reset)
-        cl.addLayout(row2)
+        af.addLayout(row2)
+        tw_lay.addWidget(act_foot)
 
-        tabs.addTab(t_clean, make_svg_icon("sliders", "#CBD5E1", 15), "Cleaner")
+        tabs.addTab(tab_wrap, make_svg_icon("sliders", "#CBD5E1", 15), "Chopper")
 
         # ---- Tab 2: AI Metadata Inspector & Audit
         t_meta = QWidget()
@@ -454,7 +729,7 @@ class MainWindow(QMainWindow):
         ml.setContentsMargins(10, 10, 10, 10)
         ml.setSpacing(8)
 
-        self.lbl_meta_head = QLabel("Load an image to audit C2PA, XMP, EXIF & PNG AI chunks.")
+        self.lbl_meta_head = QLabel("Load an image to audit C2PA, JUMBF, XMP, EXIF & PNG AI chunks.")
         self.lbl_meta_head.setWordWrap(True)
         self.lbl_meta_head.setObjectName("muted")
         ml.addWidget(self.lbl_meta_head)
@@ -476,7 +751,7 @@ class MainWindow(QMainWindow):
         nl = QVBoxLayout(note)
         nl.setContentsMargins(9, 8, 9, 8)
         nt = QLabel(
-            "All saved files are rewritten from raw pixels only — stripping C2PA/JUMBF, XMP, EXIF, IPTC, comments, and PNG text chunks.\n\n"
+            "Saved files are reconstructed from raw pixels only — stripping C2PA/JUMBF, XMP, EXIF, IPTC, comments, and PNG text chunks.\n\n"
             "Honesty note: Visible corner Gemini logos and file metadata are fully removed. Invisible pixel-level SynthID watermarks cannot be guaranteed removed without re-synthesizing the image."
         )
         nt.setWordWrap(True)
@@ -513,7 +788,76 @@ class MainWindow(QMainWindow):
         sld.valueChanged.connect(lambda v, lab=lv, u=unit: lab.setText(f"{v}{u}"))
         sld.valueChanged.connect(lambda _: on_change())
         parent_layout.addWidget(sld)
-        return sld, lv
+        return sld, lv, l1
+
+    # ------------------------------------------------------------ adaptive UI
+    def _effective_ext(self) -> str:
+        sel = self.cmb_fmt.currentData()
+        if sel:
+            return sel
+        if self._current is not None:
+            e = self._current.path.suffix.lstrip(".").lower()
+            if e == "jpeg":
+                return "jpg"
+            return e or "png"
+        return "png"
+
+    def _sync_adaptive_ui(self) -> None:
+        mode = self.cmb_mode.currentData() or "auto"
+        corner = self.cmb_corner.currentData() or "auto"
+        title, desc = MODE_TIPS.get(mode, MODE_TIPS["auto"])
+        self.lbl_mode_title.setText(title)
+        self.lbl_mode_desc.setText(desc)
+        self.lbl_corner_tip.setText(CORNER_TIPS.get(corner, ""))
+
+        # Adaptive slider availability by Removal Engine
+        alpha_on = mode in ("auto", "alpha", "hybrid")
+        pad_on = mode in ("auto", "hybrid", "inpaint") or self.btn_brush.isChecked()
+        rad_on = mode in ("auto", "hybrid", "inpaint") or self.btn_brush.isChecked()
+
+        for sld, val_lbl, name_lbl, enabled, hint in (
+            (self.sld_alpha, self.lbl_alpha, self.lbl_alpha_name, alpha_on, "Alpha Strength" if alpha_on else "Alpha Strength (unused in Smart Fill)"),
+            (self.sld_pad, self.lbl_pad, self.lbl_pad_name, pad_on, "Mask Edge Padding" if pad_on else "Mask Edge Padding (optional)"),
+            (self.sld_rad, self.lbl_rad, self.lbl_rad_name, rad_on, "Inpaint Radius" if rad_on else "Inpaint Radius (unused in Alpha)"),
+        ):
+            sld.setEnabled(enabled)
+            val_lbl.setEnabled(enabled)
+            name_lbl.setEnabled(enabled)
+            name_lbl.setText(hint)
+
+        # Adaptive Brush controls
+        brush_on = self.btn_brush.isChecked()
+        self.sld_brush.setEnabled(brush_on)
+        self.lbl_brush.setEnabled(brush_on)
+        self.lbl_brush_name.setEnabled(brush_on)
+        self.lbl_brush_name.setText("Manual Brush Size" if brush_on else "Manual Brush Size (enable Brush)")
+        self.brush_banner.setVisible(brush_on)
+
+        # Adaptive Quality slider based on Export Format
+        ext = self._effective_ext()
+        lossy = ext in ("jpg", "jpeg", "webp")
+        self.sld_qual.setEnabled(lossy)
+        self.lbl_qual.setEnabled(lossy)
+        self.lbl_qual_name.setEnabled(lossy)
+        self.lbl_qual_name.setText("JPEG / WEBP Quality" if lossy else "Quality (lossless format)")
+
+        # ICC checkbox depends on strip metadata
+        self.chk_icc.setEnabled(self.chk_strip.isChecked())
+        self._update_filename_preview()
+
+    def _update_filename_preview(self) -> None:
+        ext = self._effective_ext()
+        suffix = self.txt_suffix.text().strip() or "_chopped"
+        if self._current is not None:
+            stem = self._current.path.stem
+            mode_tag = "lossless" if ext in ("png", "bmp", "tif", "tiff") else f"q{self.sld_qual.value()}"
+            strip_tag = "0 AI tags" if self.chk_strip.isChecked() else "metadata kept"
+            self.lbl_fmt_note.setText(f"Output: {stem}{suffix}.{ext} ({mode_tag} · {strip_tag})")
+        else:
+            self.lbl_fmt_note.setText(f"Output pattern: <name>{suffix}.{ext}")
+
+    def _open_support(self) -> None:
+        SupportDialog(self).exec()
 
     # ------------------------------------------------------------ drag & drop / queue
     def dragEnterEvent(self, event) -> None:  # noqa: ANN001
@@ -562,13 +906,24 @@ class MainWindow(QMainWindow):
         self._det_key = None
         self.canvas.clear_images()
         self.meta_table.setRowCount(0)
-        self.lbl_meta_head.setText("Load an image to audit C2PA, XMP, EXIF & PNG AI chunks.")
+        self.lbl_meta_head.setText("Load an image to audit C2PA, JUMBF, XMP, EXIF & PNG AI chunks.")
         self.lbl_qcount.setText("0")
         self.badge_det.setText("No image")
         self.badge_det.setObjectName("badgeNeutral")
         self.badge_meta.setText("Metadata: —")
         self.badge_meta.setObjectName("badgeNeutral")
+        for pill, txt in (
+            (self.pill_c2pa, "C2PA: —"),
+            (self.pill_xmp, "XMP: —"),
+            (self.pill_exif, "EXIF: —"),
+            (self.pill_chunks, "PNG/Other: —"),
+        ):
+            pill.setText(txt)
+            pill.setObjectName("badgeNeutral")
+        self.conf_bar.setValue(0)
+        self.lbl_conf.setText("0%")
         self._refresh_badges()
+        self._update_filename_preview()
         self.btn_save.setEnabled(False)
         self.btn_batch.setEnabled(False)
 
@@ -617,6 +972,8 @@ class MainWindow(QMainWindow):
         self._det_key = None
         self._cached_det = None
         self._populate_metadata_table(loaded.metadata)
+        self._update_risk_pills(loaded.metadata)
+        self._sync_adaptive_ui()
         self.btn_save.setEnabled(True)
         self._recompute_preview(reset_mask=True)
 
@@ -635,14 +992,20 @@ class MainWindow(QMainWindow):
     def _toggle_brush(self, checked: bool) -> None:
         self.canvas.brush_enabled = checked
         self.canvas.setCursor(Qt.CursorShape.CrossCursor if checked else Qt.CursorShape.ArrowCursor)
+        self._sync_adaptive_ui()
         self.canvas.update()
 
     def _on_brush_size(self) -> None:
         self.canvas.brush_radius = self.sld_brush.value()
         self.canvas.update()
 
+    def _on_mode_changed(self) -> None:
+        self._sync_adaptive_ui()
+        self._schedule_live_update()
+
     def _on_detect_param_changed(self) -> None:
         self._det_key = None
+        self._sync_adaptive_ui()
         self._schedule_live_update()
 
     def _schedule_live_update(self) -> None:
@@ -657,6 +1020,8 @@ class MainWindow(QMainWindow):
         self.sld_pad.setValue(2)
         self.sld_rad.setValue(4)
         self.chk_force.setChecked(False)
+        self.chk_strip.setChecked(True)
+        self.chk_icc.setChecked(True)
         self.canvas.clear_manual_mask()
         self._on_detect_param_changed()
 
@@ -699,21 +1064,26 @@ class MainWindow(QMainWindow):
         else:
             self.canvas.set_after_only(res.image, detection=res.detection)
 
-        # Update dynamic badges
         d = res.detection
+        conf_pct = int(round(d.confidence * 100))
+        self.conf_bar.setValue(conf_pct)
+        self.lbl_conf.setText(f"{conf_pct}%")
         if d.found:
-            self.badge_det.setText(f"Sparkle {int(d.confidence * 100)}% · {d.corner} ({d.size}px) · {res.method_used}")
+            self.badge_det.setText(f"Sparkle {conf_pct}% · {d.corner} ({d.size}px) · {res.method_used}")
             self.badge_det.setObjectName("badgeClean" if res.applied else "badgeWarn")
         elif res.applied:
             self.badge_det.setText(f"Applied ({res.method_used})")
             self.badge_det.setObjectName("badgeClean")
         else:
-            self.badge_det.setText(f"No sparkle ({int(d.confidence * 100)}%)")
+            self.badge_det.setText(f"No sparkle ({conf_pct}%)")
             self.badge_det.setObjectName("badgeNeutral")
 
         m = self._current.metadata
-        if m.ai_flags_count > 0:
-            self.badge_meta.setText(f"{m.ai_flags_count} AI tag(s) will be stripped")
+        if not self.chk_strip.isChecked():
+            self.badge_meta.setText("Metadata kept (strip off)")
+            self.badge_meta.setObjectName("badgeWarn")
+        elif m.ai_flags_count > 0:
+            self.badge_meta.setText(f"{m.ai_flags_count} AI tag(s) will be chopped")
             self.badge_meta.setObjectName("badgeWarn")
         elif m.findings:
             self.badge_meta.setText(f"{len(m.findings)} tag(s) will be stripped")
@@ -727,8 +1097,32 @@ class MainWindow(QMainWindow):
             f"{self._current.path.name} — {m.width}×{m.height} {m.file_format} · {m.summary()}"
         )
 
+    def _update_risk_pills(self, meta: MetadataReport) -> None:
+        cats = [f.category.upper() for f in meta.findings]
+        ai_cats = [f.category.upper() for f in meta.findings if f.is_ai_flag]
+
+        has_c2pa = any("C2PA" in c or "JUMBF" in c for c in cats)
+        has_xmp_ai = any("XMP" in c for c in ai_cats)
+        has_xmp = any("XMP" in c for c in cats)
+        has_exif_ai = any("EXIF" in c for c in ai_cats)
+        has_exif = any("EXIF" in c for c in cats)
+        other_cnt = sum(1 for c in cats if not any(k in c for k in ("C2PA", "JUMBF", "XMP", "EXIF")))
+
+        self.pill_c2pa.setText("C2PA Found" if has_c2pa else "C2PA Clean")
+        self.pill_c2pa.setObjectName("badgeDanger" if has_c2pa else "badgeClean")
+
+        self.pill_xmp.setText("XMP AI" if has_xmp_ai else ("XMP Found" if has_xmp else "XMP Clean"))
+        self.pill_xmp.setObjectName("badgeWarn" if has_xmp_ai else ("badgeNeutral" if has_xmp else "badgeClean"))
+
+        self.pill_exif.setText("EXIF AI" if has_exif_ai else ("EXIF Found" if has_exif else "EXIF Clean"))
+        self.pill_exif.setObjectName("badgeWarn" if has_exif_ai else ("badgeNeutral" if has_exif else "badgeClean"))
+
+        self.pill_chunks.setText(f"Chunks: {other_cnt}" if other_cnt else "Chunks Clean")
+        self.pill_chunks.setObjectName("badgeWarn" if other_cnt else "badgeClean")
+        self._refresh_badges()
+
     def _refresh_badges(self) -> None:
-        for w in (self.badge_det, self.badge_meta):
+        for w in (self.badge_det, self.badge_meta, self.pill_c2pa, self.pill_xmp, self.pill_exif, self.pill_chunks):
             w.style().unpolish(w)
             w.style().polish(w)
 
@@ -753,7 +1147,7 @@ class MainWindow(QMainWindow):
             return
         self._output_dir.mkdir(parents=True, exist_ok=True)
         out_fmt = self.cmb_fmt.currentData()
-        suffix = self.txt_suffix.text().strip() or "_clean"
+        suffix = self.txt_suffix.text().strip() or "_chopped"
         dest = unique_output_path(self._current.path, self._output_dir, suffix=suffix, out_ext=out_fmt)
         try:
             pil_out = compose_pil(self._last_output_rgb, self._current.alpha_channel)
@@ -767,7 +1161,7 @@ class MainWindow(QMainWindow):
             )
             after = inspect_metadata(dest)
             self.lbl_status.setText(
-                f"Saved clean image: {dest.name} · AI tags: {self._current.metadata.ai_flags_count} → {after.ai_flags_count}"
+                f"Saved chopped image: {dest.name} · AI tags: {self._current.metadata.ai_flags_count} → {after.ai_flags_count}"
             )
             self.badge_meta.setText(f"Saved · {after.ai_flags_count} AI tags")
             self.badge_meta.setObjectName("badgeClean")
@@ -789,8 +1183,9 @@ class MainWindow(QMainWindow):
             list(self._paths),
             self._output_dir,
             self._current_options(),
+            self.chk_strip.isChecked(),
             self.chk_icc.isChecked(),
-            self.txt_suffix.text().strip() or "_clean",
+            self.txt_suffix.text().strip() or "_chopped",
             self.cmb_fmt.currentData(),
             self.sld_qual.value(),
         )
@@ -802,7 +1197,7 @@ class MainWindow(QMainWindow):
 
     def _on_batch_progress(self, done: int, total: int, name: str) -> None:
         self.progress.setValue(done)
-        self.lbl_status.setText(f"Batch cleaning {done}/{total}: {name}")
+        self.lbl_status.setText(f"Batch chopping {done}/{total}: {name}")
 
     def _on_batch_item_done(self, src: str, dst: str, b_ai: int, a_ai: int, method: str) -> None:
         for i, p in enumerate(self._paths):
@@ -827,5 +1222,5 @@ class MainWindow(QMainWindow):
         self.btn_batch.setEnabled(bool(self._paths))
         self.btn_save.setEnabled(self._current is not None)
         self.lbl_status.setText(
-            f"Batch complete — {ok_count} cleaned, {err_count} failed → {self._output_dir}"
+            f"Batch complete — {ok_count} chopped, {err_count} failed → {self._output_dir}"
         )

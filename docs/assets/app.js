@@ -1,13 +1,20 @@
-/* GeminiClean Web App Controller — 100% client-side, touch & desktop friendly */
+/* AI Meta Chopper Web App Controller — 100% client-side, adaptive UI, touch & desktop friendly */
 (function () {
   "use strict";
 
   const E = window.GeminiCleanEngine;
   const REPO = "Bas1cVisuals/GeminiClean";
 
-  const items = []; // { file, name, img, width, height, srcCanvas, meta, det, cachedKey, mask }
+  const MODE_TIPS = {
+    auto: ["Auto · Best Balance", "Uses calibrated Gemini alpha-inversion on translucent corner sparkles, plus automatic rim polish or fill fallback."],
+    alpha: ["Reverse Alpha · Zero Blur", "Solves I = α·L + (1−α)·O with the measured Gemini sparkle map. Adjust Alpha Strength if edges look faint."],
+    hybrid: ["Hybrid · Alpha + Rim Polish", "Mathematically inverts the sparkle, then polishes JPEG ringing around the diamond transition rim."],
+    fill: ["Smart Fill · Opaque / Colored Logos", "Uses smooth area fill over opaque or colored marks. Alpha Strength is paused; tune Mask Edge Padding instead."],
+  };
+
+  const items = [];
   let activeIdx = -1;
-  let viewMode = "split"; // "split" | "after" | "before"
+  let viewMode = "split";
   let splitRatio = 0.5;
   let showBox = true;
   let brushOn = false;
@@ -38,6 +45,79 @@
       maskPadding: Number($("rngPad").value),
       forceRemove: $("chkForce").checked,
     };
+  }
+
+  function chosenFormat(it) {
+    const sel = $("selFmt").value;
+    if (sel) return sel;
+    if (it && /\.jpe?g$/i.test(it.name)) return "jpg";
+    if (it && /\.webp$/i.test(it.name)) return "webp";
+    return "png";
+  }
+
+  function cleanFileName(origName, ext) {
+    const dot = origName.lastIndexOf(".");
+    const stem = (dot > 0 ? origName.slice(0, dot) : origName).replace(/[<>:"/\\|?*]+/g, "_");
+    return `${stem}_chopped.${ext}`;
+  }
+
+  function syncAdaptiveUI() {
+    const mode = $("selMode").value;
+    const tip = MODE_TIPS[mode] || MODE_TIPS.auto;
+    $("modeTipTitle").textContent = tip[0];
+    $("modeTipDesc").textContent = tip[1];
+
+    const alphaActive = mode !== "fill";
+    $("fldAlpha").classList.toggle("dim", !alphaActive);
+    $("rngAlpha").disabled = !alphaActive;
+    $("lblAlphaName").textContent = alphaActive ? "Alpha Strength" : "Alpha Strength (paused in Smart Fill)";
+
+    const padActive = mode === "hybrid" || mode === "fill" || mode === "auto" || brushOn;
+    $("fldPad").classList.toggle("dim", !padActive);
+
+    $("fldBrush").hidden = !brushOn;
+    $("brushCue").hidden = !brushOn;
+
+    const it = activeIdx >= 0 ? items[activeIdx] : null;
+    const fmt = chosenFormat(it);
+    const lossy = fmt === "jpg" || fmt === "webp";
+    $("fldQual").hidden = !lossy;
+
+    const suffix = lossy ? `q${$("rngQual").value}` : "lossless";
+    $("fmtPreview").textContent = it
+      ? `Output: ${cleanFileName(it.name, fmt)} (${suffix} · 0 AI tags)`
+      : `Output pattern: <name>_chopped.${fmt} (${suffix})`;
+  }
+
+  function updateRiskPills(meta) {
+    const cats = meta.findings.map((f) => f.category.toUpperCase());
+    const aiCats = meta.findings.filter((f) => f.isAiFlag).map((f) => f.category.toUpperCase());
+    const hasC2pa = cats.some((c) => c.includes("C2PA") || c.includes("JUMBF"));
+    const hasXmpAi = aiCats.some((c) => c.includes("XMP"));
+    const hasXmp = cats.some((c) => c.includes("XMP"));
+    const hasExifAi = aiCats.some((c) => c.includes("EXIF"));
+    const hasExif = cats.some((c) => c.includes("EXIF"));
+    const otherCnt = cats.filter((c) => !c.includes("C2PA") && !c.includes("JUMBF") && !c.includes("XMP") && !c.includes("EXIF")).length;
+
+    const setPill = (id, text, cls) => {
+      const el = $(id);
+      el.textContent = text;
+      el.className = "pill-stat " + cls;
+    };
+    setPill("pillC2pa", hasC2pa ? "C2PA Found" : "C2PA Clean", hasC2pa ? "danger" : "ok");
+    setPill("pillXmp", hasXmpAi ? "XMP AI" : hasXmp ? "XMP Found" : "XMP Clean", hasXmpAi ? "warn" : hasXmp ? "" : "ok");
+    setPill("pillExif", hasExifAi ? "EXIF AI" : hasExif ? "EXIF Found" : "EXIF Clean", hasExifAi ? "warn" : hasExif ? "" : "ok");
+    setPill("pillChunks", otherCnt ? `Chunks: ${otherCnt}` : "Chunks Clean", otherCnt ? "warn" : "ok");
+  }
+
+  function resetRiskPills() {
+    [["pillC2pa", "C2PA: —"], ["pillXmp", "XMP: —"], ["pillExif", "EXIF: —"], ["pillChunks", "Chunks: —"]].forEach(([id, txt]) => {
+      const el = $(id);
+      el.textContent = txt;
+      el.className = "pill-stat";
+    });
+    $("confFill").style.width = "0%";
+    $("lblConf").textContent = "0%";
   }
 
   function readImageFile(file) {
@@ -112,7 +192,7 @@
       const b = document.createElement("button");
       b.type = "button";
       b.className = "q-item" + (idx === activeIdx ? " active" : "");
-      b.textContent = `${it.name}`;
+      b.textContent = it.name;
       b.title = `${it.name} (${it.width}×${it.height})`;
       b.addEventListener("click", () => selectItem(idx));
       strip.appendChild(b);
@@ -129,6 +209,8 @@
     $("viewerWrap").hidden = false;
     renderQueue();
     renderMetadata(items[idx]);
+    updateRiskPills(items[idx].meta);
+    syncAdaptiveUI();
     computeAndDraw(items[idx]);
   }
 
@@ -180,23 +262,26 @@
 
     drawPreview(it, outCanvas, res.detection);
 
-    // Update live status pills
     const d = res.detection;
+    const confPct = Math.round(d.confidence * 100);
+    $("confFill").style.width = `${confPct}%`;
+    $("lblConf").textContent = `${confPct}%`;
+
     const pDet = $("pillDet");
     if (d.found) {
-      pDet.textContent = `Sparkle ${Math.round(d.confidence * 100)}% · ${d.corner} (${d.size}px) · ${res.methodUsed}`;
+      pDet.textContent = `Sparkle ${confPct}% · ${d.corner} (${d.size}px) · ${res.methodUsed}`;
       pDet.className = "pill-stat " + (res.applied ? "ok" : "warn");
     } else if (res.applied) {
       pDet.textContent = `Applied (${res.methodUsed})`;
       pDet.className = "pill-stat ok";
     } else {
-      pDet.textContent = `No sparkle (${Math.round(d.confidence * 100)}%)`;
+      pDet.textContent = `No sparkle (${confPct}%)`;
       pDet.className = "pill-stat";
     }
 
     const pMeta = $("pillMeta");
     if (it.meta.aiFlagsCount > 0) {
-      pMeta.textContent = `${it.meta.aiFlagsCount} AI tag(s) stripped on export`;
+      pMeta.textContent = `${it.meta.aiFlagsCount} AI tag(s) chopped on export`;
       pMeta.className = "pill-stat warn";
     } else if (it.meta.findings.length > 0) {
       pMeta.textContent = `${it.meta.findings.length} tag(s) stripped on export`;
@@ -238,22 +323,18 @@
       ctx.restore();
     }
 
-    // Optional manual brush overlay
-    if (brushOn) {
-      const hasAny = it.mask.some((v) => v === 1);
-      if (hasAny) {
-        const ov = ctx.createImageData(it.width, it.height);
-        for (let i = 0; i < it.mask.length; i++) {
-          if (it.mask[i]) {
-            const p = i * 4;
-            ov.data[p] = 124; ov.data[p + 1] = 130; ov.data[p + 2] = 240; ov.data[p + 3] = 115;
-          }
+    if (brushOn && it.mask.some((v) => v === 1)) {
+      const ov = ctx.createImageData(it.width, it.height);
+      for (let i = 0; i < it.mask.length; i++) {
+        if (it.mask[i]) {
+          const p = i * 4;
+          ov.data[p] = 124; ov.data[p + 1] = 130; ov.data[p + 2] = 240; ov.data[p + 3] = 115;
         }
-        const tmp = document.createElement("canvas");
-        tmp.width = it.width; tmp.height = it.height;
-        tmp.getContext("2d").putImageData(ov, 0, 0);
-        ctx.drawImage(tmp, 0, 0);
       }
+      const tmp = document.createElement("canvas");
+      tmp.width = it.width; tmp.height = it.height;
+      tmp.getContext("2d").putImageData(ov, 0, 0);
+      ctx.drawImage(tmp, 0, 0);
     }
 
     requestAnimationFrame(() => updateOverlays(det));
@@ -266,18 +347,12 @@
     const sRect = stage.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
 
-    const handle = $("splitHandle");
-    const pb = $("pillBefore");
-    const pa = $("pillAfter");
+    const handle = $("splitHandle"), pb = $("pillBefore"), pa = $("pillAfter");
     if (viewMode === "split") {
-      handle.hidden = false;
-      pb.hidden = false;
-      pa.hidden = false;
+      handle.hidden = false; pb.hidden = false; pa.hidden = false;
       handle.style.left = `${rect.left - sRect.left + rect.width * splitRatio}px`;
     } else {
-      handle.hidden = true;
-      pb.hidden = true;
-      pa.hidden = true;
+      handle.hidden = true; pb.hidden = true; pa.hidden = true;
     }
 
     const db = $("detBox");
@@ -295,7 +370,6 @@
     }
   }
 
-  // Pointer helpers (unified Mouse + Touch for Android & iPhone)
   function canvasCoords(e) {
     const cv = $("previewCanvas");
     const r = cv.getBoundingClientRect();
@@ -330,13 +404,11 @@
     const pt = canvasCoords(e);
     stage.setPointerCapture(e.pointerId);
     if (brushOn) {
-      painting = true;
-      lastBrushPt = pt;
+      painting = true; lastBrushPt = pt;
       paintCircle(it.mask, it.width, it.height, pt.x, pt.y, brushRadius);
       drawPreview(it, lastCleanCanvas, it.det);
     } else if (viewMode === "split") {
-      draggingSplit = true;
-      splitRatio = pt.ratio;
+      draggingSplit = true; splitRatio = pt.ratio;
       drawPreview(it, lastCleanCanvas, it.det);
     }
   });
@@ -354,11 +426,7 @@
     }
   });
   const endPointer = () => {
-    if (painting) {
-      painting = false;
-      lastBrushPt = null;
-      scheduleRender();
-    }
+    if (painting) { painting = false; lastBrushPt = null; scheduleRender(); }
     draggingSplit = false;
   };
   stage.addEventListener("pointerup", endPointer);
@@ -367,37 +435,18 @@
     if (activeIdx >= 0 && items[activeIdx].det) updateOverlays(items[activeIdx].det);
   });
 
-  // Export helpers (fresh <canvas> strips ALL metadata automatically!)
   function canvasToBlob(canvas, format, quality) {
     const mime = format === "jpg" ? "image/jpeg" : format === "webp" ? "image/webp" : "image/png";
     const ext = format === "jpg" ? "jpg" : format === "webp" ? "webp" : "png";
-    return new Promise((resolve) => {
-      canvas.toBlob((blob) => resolve({ blob, ext }), mime, quality);
-    });
-  }
-
-  function cleanFileName(origName, ext) {
-    const dot = origName.lastIndexOf(".");
-    const stem = (dot > 0 ? origName.slice(0, dot) : origName).replace(/[<>:"/\\|?*]+/g, "_");
-    return `${stem}_clean.${ext}`;
+    return new Promise((resolve) => canvas.toBlob((blob) => resolve({ blob, ext }), mime, quality));
   }
 
   function triggerDownload(blob, filename) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 2500);
-  }
-
-  function chosenFormat(it) {
-    const sel = $("selFmt").value;
-    if (sel) return sel;
-    if (/\.jpe?g$/i.test(it.name)) return "jpg";
-    if (/\.webp$/i.test(it.name)) return "webp";
-    return "png";
   }
 
   $("btnDownloadOne").addEventListener("click", async () => {
@@ -416,25 +465,22 @@
     const btn = $("btnDownloadAll");
     btn.disabled = true;
     const origLabel = btn.textContent;
-    btn.textContent = "Cleaning batch…";
     const opts = currentOpts();
     const q = Number($("rngQual").value) / 100;
     const files = [];
     try {
       for (let i = 0; i < items.length; i++) {
-        btn.textContent = `Cleaning ${i + 1}/${items.length}…`;
+        btn.textContent = `Chopping ${i + 1}/${items.length}…`;
         const it = items[i];
         const res = E.removeWatermark(it.imageData, opts, it.mask, null);
         const c = document.createElement("canvas");
         c.width = it.width; c.height = it.height;
         c.getContext("2d").putImageData(res.imageData, 0, 0);
         const { blob, ext } = await canvasToBlob(c, chosenFormat(it), q);
-        const bytes = new Uint8Array(await blob.arrayBuffer());
-        files.push({ name: cleanFileName(it.name, ext), bytes });
+        files.push({ name: cleanFileName(it.name, ext), bytes: new Uint8Array(await blob.arrayBuffer()) });
       }
-      const zip = E.buildZipBlob(files);
-      triggerDownload(zip, "GeminiClean-Batch.zip");
-      toast(`Downloaded ${files.length} clean images as ZIP`);
+      triggerDownload(E.buildZipBlob(files), "AI-Meta-Chopper-Batch.zip");
+      toast(`Downloaded ${files.length} chopped images as ZIP`);
     } catch (err) {
       toast(`Batch export failed: ${err.message}`);
     } finally {
@@ -444,8 +490,7 @@
   });
 
   // Inputs & Drag-Drop
-  const dropZone = $("dropZone");
-  const fileInput = $("fileInput");
+  const dropZone = $("dropZone"), fileInput = $("fileInput");
   dropZone.addEventListener("click", () => fileInput.click());
   $("btnAdd").addEventListener("click", () => fileInput.click());
   fileInput.addEventListener("change", (e) => { handleFiles(e.target.files); fileInput.value = ""; });
@@ -460,7 +505,6 @@
   dropZone.addEventListener("drop", (e) => handleFiles(e.dataTransfer.files));
   $("viewerWrap").addEventListener("drop", (e) => { e.preventDefault(); handleFiles(e.dataTransfer.files); });
 
-  // Toolbar toggles
   const setMode = (m) => {
     viewMode = m;
     $("btnSplit").classList.toggle("active", m === "split");
@@ -481,6 +525,7 @@
     brushOn = !brushOn;
     $("btnBrush").classList.toggle("active", brushOn);
     stage.style.cursor = brushOn ? "crosshair" : "ew-resize";
+    syncAdaptiveUI();
     if (activeIdx >= 0 && lastCleanCanvas) drawPreview(items[activeIdx], lastCleanCanvas, items[activeIdx].det);
   });
   $("btnClearMask").addEventListener("click", () => {
@@ -490,17 +535,15 @@
     toast("Brush mask cleared");
   });
   $("btnClear").addEventListener("click", () => {
-    items.length = 0;
-    activeIdx = -1;
-    lastCleanCanvas = null;
-    $("viewerWrap").hidden = true;
-    $("dropZone").hidden = false;
+    items.length = 0; activeIdx = -1; lastCleanCanvas = null;
+    $("viewerWrap").hidden = true; $("dropZone").hidden = false;
     $("metaList").innerHTML = "";
-    $("metaSummary").textContent = "Load an image to audit C2PA, XMP, EXIF & PNG AI chunks.";
+    $("metaSummary").textContent = "Load an image to audit C2PA, JUMBF, XMP, EXIF & PNG AI chunks.";
+    resetRiskPills();
     renderQueue();
+    syncAdaptiveUI();
   });
 
-  // Control tabs
   document.querySelectorAll(".tab-btn[data-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const t = btn.getAttribute("data-tab");
@@ -510,7 +553,6 @@
     });
   });
 
-  // Live sliders
   [
     ["rngSens", "lblSens", "%"],
     ["rngAlpha", "lblAlpha", "%"],
@@ -521,13 +563,16 @@
     $(id).addEventListener("input", () => {
       $(lid).textContent = $(id).value + unit;
       if (id === "rngBrush") { brushRadius = Number($(id).value); return; }
-      if (id === "rngQual") return;
+      if (id === "rngQual") { syncAdaptiveUI(); return; }
       scheduleRender();
     });
   });
-  ["selMode", "selCorner", "chkForce"].forEach((id) => $(id).addEventListener("change", scheduleRender));
+  ["selMode", "selCorner", "chkForce"].forEach((id) =>
+    $(id).addEventListener("change", () => { syncAdaptiveUI(); scheduleRender(); })
+  );
+  $("selFmt").addEventListener("change", syncAdaptiveUI);
 
-  // Lightbox for desktop screenshots
+  // Lightbox
   const lb = $("lightbox"), lbImg = $("lbImg"), lbCap = $("lbCap");
   const closeLb = () => { lb.classList.remove("open"); lbImg.src = ""; };
   document.querySelectorAll(".shot-card[data-full]").forEach((c) => {
@@ -541,7 +586,7 @@
   lb.addEventListener("click", (e) => { if (e.target === lb) closeLb(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeLb(); });
 
-  // Live GitHub Release sync for Windows desktop EXE links
+  // Live GitHub Release sync (matches both AI-Meta-Chopper-* and legacy GeminiClean-*)
   fetch(`https://api.github.com/repos/${REPO}/releases?per_page=1`)
     .then((r) => (r.ok ? r.json() : null))
     .then((list) => {
@@ -549,11 +594,11 @@
       if (!rel || !rel.tag_name) return;
       $("navVer").textContent = rel.tag_name;
       const assets = Array.isArray(rel.assets) ? rel.assets : [];
-      const setup = assets.find((a) => /setup.*\.exe$/i.test(a.name || ""));
-      const port = assets.find((a) => /portable.*\.exe$/i.test(a.name || ""));
+      const setup = assets.find((a) => /(ai-meta-chopper|geminiclean).*setup.*\.exe$/i.test(a.name || ""));
+      const port = assets.find((a) => /(ai-meta-chopper|geminiclean).*portable.*\.exe$/i.test(a.name || ""));
       if (setup) {
         $("winSetupBtn").href = setup.browser_download_url;
-        $("winSetupBtn").textContent = `Windows Installer (${(setup.size / 1048576).toFixed(0)} MB)`;
+        $("winSetupBtn").textContent = `Windows Installer (${rel.tag_name} · ${(setup.size / 1048576).toFixed(0)} MB)`;
       }
       if (port) {
         $("winPortBtn").href = port.browser_download_url;
@@ -561,16 +606,45 @@
       }
     }).catch(() => {});
 
-  // Ad/Sponsor slots
+  // Ad/Sponsor slots + UPI support box
   const cfg = window.GEMINICLEAN_ADS || { enabled: false };
+  const sup = cfg.support || {};
   document.querySelectorAll(".ad-slot[data-slot]").forEach((el) => {
     const meta = (cfg.slots && cfg.slots[el.getAttribute("data-slot")]) || {};
-    const url = (cfg.support && cfg.support.patreon) || "https://www.patreon.com/RiteshBera";
+    const url = sup.patreon || "https://www.patreon.com/RiteshBera";
     el.innerHTML = "";
     const lbl = document.createElement("div"); lbl.className = "ad-lbl"; lbl.textContent = meta.label || "Support";
     const row = document.createElement("div"); row.className = "ad-row";
-    const sp = document.createElement("span"); sp.textContent = meta.houseTitle || "Keep GeminiClean free & ad-free.";
+    const sp = document.createElement("span"); sp.textContent = meta.houseTitle || "Keep AI Meta Chopper free & ad-free.";
     const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer sponsored"; a.className = "btn btn-sm btn-sponsor"; a.textContent = "♥ " + (meta.houseCta || "Support on Patreon");
     row.append(sp, a); el.append(lbl, row);
   });
+
+  const upiSlot = $("upiSupportBox");
+  if (upiSlot) {
+    const upiId = (sup.upiId || "").trim();
+    if (upiId) {
+      const pn = encodeURIComponent(sup.upiName || "Ritesh Bera (BAS1C VISUALS)");
+      const link = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${pn}&cu=INR`;
+      upiSlot.innerHTML = "";
+      const info = document.createElement("div");
+      info.innerHTML = `<div style="font-size:11px;font-weight:700;color:#82ccf0;text-transform:uppercase;letter-spacing:.08em;">UPI Support (India)</div><div class="upi-id"></div>`;
+      info.querySelector(".upi-id").textContent = upiId;
+      const acts = document.createElement("div");
+      acts.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;";
+      const openBtn = document.createElement("a");
+      openBtn.href = link; openBtn.className = "btn btn-sm btn-ok"; openBtn.textContent = "Pay via UPI App";
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button"; copyBtn.className = "btn btn-sm"; copyBtn.textContent = "Copy UPI ID";
+      copyBtn.addEventListener("click", () => {
+        navigator.clipboard?.writeText(upiId).then(() => toast("UPI ID copied!")).catch(() => toast(upiId));
+      });
+      acts.append(openBtn, copyBtn);
+      upiSlot.append(info, acts);
+    } else {
+      upiSlot.innerHTML = `<div class="upi-note"><strong style="color:#82ccf0;">UPI Support (India):</strong> Coming soon — owner can add a real UPI ID in <code>docs/assets/ads-config.js</code> (<code>support.upiId</code>) to enable one-click GPay / PhonePe / Paytm links.</div>`;
+    }
+  }
+
+  syncAdaptiveUI();
 })();
