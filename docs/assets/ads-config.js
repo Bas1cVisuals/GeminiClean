@@ -5,8 +5,8 @@ window.GEMINICLEAN_ADS = {
   support: {
     patreon: "https://www.patreon.com/RiteshBera",
     githubSponsors: "https://github.com/sponsors/Bas1cVisuals",
-    // Set your real UPI ID below (e.g. "name@oksbi") to activate direct UPI buttons (GPay / PhonePe / Paytm)
-    upiId: "",
+    // Direct UPI ID (GPay / PhonePe / Paytm / Kotak / BHIM)
+    upiId: "riteshbera@kotakbank",
     upiName: "Ritesh Bera (BAS1C VISUALS)",
   },
   slots: {

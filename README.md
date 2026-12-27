@@ -117,7 +117,7 @@ AI Meta Chopper is **100% free, offline, and open source**. Back the upcoming **
 
 - **[♥ Support on Patreon (RiteshBera)](https://www.patreon.com/RiteshBera)**
 - **[♥ Sponsor @Bas1cVisuals on GitHub Sponsors](https://github.com/sponsors/Bas1cVisuals)**
-- **UPI (India):** Configure your real UPI ID in `geminiclean/__init__.py` (`SUPPORT_UPI_ID`) and `docs/assets/ads-config.js` (`support.upiId`) to enable one-click GPay / PhonePe / Paytm buttons.
+- **UPI (India):** `riteshbera@kotakbank` *(GPay · PhonePe · Paytm · Kotak · BHIM)*
 - **Star this repo** to help more creators discover it!
 
 More free apps by **BAS1C VISUALS**: [OmniGrab](https://omnigrab.bas1cvisuals.online/) · [GPUPress Studio](https://gpupress.bas1cvisuals.online/) · [Bloom Studio](https://bloomstudio.bas1cvisuals.online/) · [All Apps](https://bas1cvisuals.online/apps)

@@ -10,5 +10,5 @@ APP_AUTHOR = "BAS1C VISUALS"
 # Support links (set SUPPORT_UPI_ID to your real UPI ID, e.g. "name@oksbi", to enable direct UPI buttons)
 SUPPORT_PATREON = "https://www.patreon.com/RiteshBera"
 SUPPORT_SPONSORS = "https://github.com/sponsors/Bas1cVisuals"
-SUPPORT_UPI_ID = ""
+SUPPORT_UPI_ID = "riteshbera@kotakbank"
 SUPPORT_UPI_NAME = "Ritesh Bera (BAS1C VISUALS)"
