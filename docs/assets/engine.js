@@ -1,6 +1,6 @@
-/* GeminiClean Web Engine v3 — Calibrated against real Google Gemini 48px & 96px outputs.
-   Loads exact 96x96 reference alpha map (`assets/gemini_alpha_96.png`, 1.38 KB) in browser
-   with analytic `|x|^0.63 + |y|^0.63 <= 1.07` (IoU 0.95) fallback.
+/* AI Meta Chopper Web Engine v4 — Calibrated against real Google Gemini 48px, 96px & resized outputs.
+   Dual-channel search (high-pass luminance NCC + clipped signed vector gradient NCC) catches BOTH
+   high-contrast sparkles on dark art AND subtle white sparkles on bright cream/edge-straddling art.
    100% client-side, zero uploads, includes deep AI metadata scanner & pure-JS ZIP writer. */
 (function (global) {
   "use strict";
@@ -319,8 +319,8 @@
   }
 
   function cornerRoi(w, h, corner) {
-    const rw = Math.round(Math.max(160, Math.min(w, Math.min(420, w * 0.28))));
-    const rh = Math.round(Math.max(160, Math.min(h, Math.min(420, h * 0.28))));
+    const rw = Math.round(Math.max(160, Math.min(w, Math.min(460, w * 0.30))));
+    const rh = Math.round(Math.max(160, Math.min(h, Math.min(460, h * 0.30))));
     if (corner === "bottom-left") return { x0: 0, y0: h - rh, x1: rw, y1: h };
     if (corner === "top-right") return { x0: w - rw, y0: 0, x1: w, y1: rh };
     if (corner === "top-left") return { x0: 0, y0: 0, x1: rw, y1: rh };
@@ -333,11 +333,74 @@
     const set = new Set();
     if (minD >= 120) set.add(48);
     if (maxD >= 1024 || minD >= 720) set.add(96);
+    if (minD < 850) {
+      for (const sz of [24, 28, 32, 36, 40, 44, 52, 56, 64]) {
+        if (sz <= Math.floor(minD / 3)) set.add(sz);
+      }
+    }
     for (const f of [0.032, 0.046, 0.060, 0.075, 0.094]) {
       const sz = Math.round(minD * f);
-      if (sz >= 24 && sz <= Math.min(160, Math.floor(minD / 2))) set.add(sz);
+      if (sz >= 22 && sz <= Math.min(160, Math.floor(minD / 2))) set.add(sz);
     }
     return Array.from(set).sort((a, b) => a - b);
+  }
+
+  function cornerPads(w, h, gx, gy, sz, corner) {
+    if (corner === "bottom-right") return [w - (gx + sz), h - (gy + sz)];
+    if (corner === "bottom-left") return [gx, h - (gy + sz)];
+    if (corner === "top-right") return [w - (gx + sz), gy];
+    return [gx, gy];
+  }
+
+  function computeClippedGrad(src, w, h, clipMag) {
+    const gx = new Float32Array(w * h);
+    const gy = new Float32Array(w * h);
+    const cm = clipMag || 45;
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const i = y * w + x;
+        const dx = (src[i - w + 1] + 2 * src[i + 1] + src[i + w + 1]) - (src[i - w - 1] + 2 * src[i - 1] + src[i + w - 1]);
+        const dy = (src[i + w - 1] + 2 * src[i + w] + src[i + w + 1]) - (src[i - w - 1] + 2 * src[i - w] + src[i - w + 1]);
+        const mag = Math.hypot(dx, dy);
+        if (mag > 1e-6) {
+          const s = cm > 0 ? Math.min(mag, cm) / mag : 1;
+          gx[i] = dx * s;
+          gy[i] = dy * s;
+        }
+      }
+    }
+    return { gx, gy };
+  }
+
+  function gradScoreAt(igx, igy, roiW, tgx, tgy, sz, tNorm, lx, ly) {
+    let dot = 0, normI = 0;
+    for (let j = 0; j < sz; j += 2) {
+      const rOff = (ly + j) * roiW + lx;
+      const tOff = j * sz;
+      for (let i = 0; i < sz; i += 2) {
+        const ix = igx[rOff + i], iy = igy[rOff + i];
+        dot += ix * tgx[tOff + i] + iy * tgy[tOff + i];
+        normI += ix * ix + iy * iy;
+      }
+    }
+    const denom = Math.sqrt(Math.max(1e-3, normI)) * tNorm;
+    return denom > 1e-3 ? dot / denom : 0;
+  }
+
+  function templateGrad(tmpl, sz) {
+    const tgx = new Float32Array(sz * sz);
+    const tgy = new Float32Array(sz * sz);
+    let e = 0;
+    for (let y = 1; y < sz - 1; y++) {
+      for (let x = 1; x < sz - 1; x++) {
+        const i = y * sz + x;
+        const dx = (tmpl[i - sz + 1] + 2 * tmpl[i + 1] + tmpl[i + sz + 1]) - (tmpl[i - sz - 1] + 2 * tmpl[i - 1] + tmpl[i + sz - 1]);
+        const dy = (tmpl[i + sz - 1] + 2 * tmpl[i + sz] + tmpl[i + sz + 1]) - (tmpl[i - sz - 1] + 2 * tmpl[i - sz] + tmpl[i - sz + 1]);
+        tgx[i] = dx; tgy[i] = dy;
+        if (y % 2 === 0 && x % 2 === 0) e += dx * dx + dy * dy;
+      }
+    }
+    return { tgx, tgy, tNorm: Math.sqrt(Math.max(1e-6, e)) };
   }
 
   function verifyMetrics(rgba, imgW, x, y, mask, sz) {
@@ -355,19 +418,20 @@
         else if (mv < 0.02) { bgL.push(lum); bgR.push(r); bgG.push(g); bgB.push(b); }
       }
     }
-    if (fgL.length < 8 || bgL.length < 8) return { contrast: 0, achromatic: 0, alpha: 0.45, polarity: "light" };
+    if (fgL.length < 8 || bgL.length < 8) return { contrast: 0, achromatic: 0, alpha: 0.45, polarity: "light", ringStd: 99 };
     const med = (a) => { a.sort((u, v) => u - v); return a[a.length >> 1]; };
     const fL = med(fgL), bL = med(bgL);
+    let bgMean = 0; for (const v of bgL) bgMean += v; bgMean /= bgL.length;
+    let bgVar = 0; for (const v of bgL) bgVar += (v - bgMean) * (v - bgMean);
+    const ringStd = Math.sqrt(bgVar / bgL.length);
     const diff = fL - bL;
     const contrast = Math.abs(diff);
-    const dR = med(fgR) - med(bgR);
-    const dG = med(fgG) - med(bgG);
-    const dB = med(fgB) - med(bgB);
+    const fm = [med(fgR), med(fgG), med(fgB)], bm = [med(bgR), med(bgG), med(bgB)];
+    const dR = fm[0] - bm[0], dG = fm[1] - bm[1], dB = fm[2] - bm[2];
     const polarity = diff >= 0 ? "light" : "dark";
     let achromatic = 1;
     if (polarity === "light") {
       const minD = Math.min(dR, dG, dB);
-      const fm = [med(fgR), med(fgG), med(fgB)], bm = [med(bgR), med(bgG), med(bgB)];
       const satF = (Math.max(...fm) - Math.min(...fm)) / Math.max(1, Math.max(...fm));
       const satB = (Math.max(...bm) - Math.min(...bm)) / Math.max(1, Math.max(...bm));
       const signOk = Math.max(0, Math.min(1, (minD + 12) / 14));
@@ -378,9 +442,9 @@
       achromatic = Math.max(0, Math.min(1, (12 - maxD) / 14));
     }
     const alpha = Math.max(0.12, Math.min(0.90, polarity === "light"
-      ? diff / Math.max(20, 255 - bL)
-      : (-diff) / Math.max(20, bL)));
-    return { contrast, achromatic, alpha, polarity };
+      ? diff / Math.max(18, 255 - bL)
+      : (-diff) / Math.max(18, bL)));
+    return { contrast, achromatic, alpha, polarity, ringStd };
   }
 
   function scoreAt(hp, roiW, tmplHp, sz, lx, ly) {
@@ -428,6 +492,7 @@
       for (let y = 0; y < rh; y++) {
         roiGray.set(gray.subarray((roi.y0 + y) * w + roi.x0, (roi.y0 + y) * w + roi.x1), y * rw);
       }
+      const roiGrad = computeClippedGrad(roiGray, rw, rh, 45);
       const cBonus = corner === "bottom-right" ? 0.06 : 0;
 
       for (const sz of sizes) {
@@ -436,59 +501,92 @@
         const rad = Math.max(4, Math.floor(sz / 2));
         const hp = highPass(roiGray, rw, rh, rad);
         const tmplHp = highPass(tmpl, sz, sz, rad);
+        const tg = templateGrad(tmpl, sz);
 
-        // Collect top coarse peaks so tiny JPEG noise never hides the real sparkle!
-        const peaks = [];
-        for (let ly = 0; ly <= rh - sz; ly += 4) {
-          for (let lx = 0; lx <= rw - sz; lx += 4) {
-            const c = scoreAt(hp, rw, tmplHp, sz, lx, ly);
-            const absC = Math.abs(c);
-            if (absC >= 0.30) {
-              peaks.push({ val: absC, lx, ly, pol: c >= 0 ? "light" : "dark" });
-            }
+        // Dual-channel peak search: collect top HP peaks AND top clipped-gradient peaks separately
+        const hpPeaks = [], grPeaks = [];
+        for (let ly = 0; ly <= rh - sz; ly += 3) {
+          for (let lx = 0; lx <= rw - sz; lx += 3) {
+            const cHp = scoreAt(hp, rw, tmplHp, sz, lx, ly);
+            const cGr = gradScoreAt(roiGrad.gx, roiGrad.gy, rw, tg.tgx, tg.tgy, sz, tg.tNorm, lx, ly);
+            const absHp = Math.abs(cHp);
+            const absGr = Math.abs(cGr);
+            if (absHp >= 0.30) hpPeaks.push({ val: absHp, lx, ly, kind: "hp" });
+            if (absGr >= 0.30) grPeaks.push({ val: absGr, lx, ly, kind: "gr" });
           }
         }
-        peaks.sort((a, b) => b.val - a.val);
+        hpPeaks.sort((a, b) => b.val - a.val);
+        grPeaks.sort((a, b) => b.val - a.val);
 
-        // Test up to 6 spatially separated peaks
+        const pickTop = (list, limit) => {
+          const out = [];
+          for (const pk of list) {
+            if (out.length >= limit) break;
+            if (out.some((t) => Math.abs(t.lx - pk.lx) < sz / 2 && Math.abs(t.ly - pk.ly) < sz / 2)) continue;
+            out.push(pk);
+          }
+          return out;
+        };
+
         const tried = [];
-        for (const pk of peaks) {
-          if (tried.length >= 6) break;
-          if (tried.some((t) => Math.abs(t.lx - pk.lx) < sz / 2 && Math.abs(t.ly - pk.ly) < sz / 2)) continue;
+        for (const pk of pickTop(hpPeaks, 5).concat(pickTop(grPeaks, 5))) {
+          if (tried.some((t) => Math.abs(t.lx - pk.lx) <= 4 && Math.abs(t.ly - pk.ly) <= 4)) continue;
           tried.push(pk);
 
-          // 1px refinement around coarse peak
+          // 1px refinement around coarse peak using its own strongest channel
           let topScore = pk.val, topX = pk.lx, topY = pk.ly;
           const sx0 = Math.max(0, pk.lx - 4), sx1 = Math.min(rw - sz, pk.lx + 4);
           const sy0 = Math.max(0, pk.ly - 4), sy1 = Math.min(rh - sz, pk.ly + 4);
           for (let ly = sy0; ly <= sy1; ly++) {
             for (let lx = sx0; lx <= sx1; lx++) {
-              const c = Math.abs(scoreAt(hp, rw, tmplHp, sz, lx, ly));
-              if (c > topScore) { topScore = c; topX = lx; topY = ly; }
+              const s = pk.kind === "gr"
+                ? Math.abs(gradScoreAt(roiGrad.gx, roiGrad.gy, rw, tg.tgx, tg.tgy, sz, tg.tNorm, lx, ly))
+                : Math.abs(scoreAt(hp, rw, tmplHp, sz, lx, ly));
+              if (s > topScore) { topScore = s; topX = lx; topY = ly; }
             }
           }
+          const topHp = Math.abs(scoreAt(hp, rw, tmplHp, sz, topX, topY));
+          const topGr = Math.abs(gradScoreAt(roiGrad.gx, roiGrad.gy, rw, tg.tgx, tg.tgy, sz, tg.tNorm, topX, topY));
+          if (Math.max(topHp, topGr * 1.15) < 0.34) continue;
 
           const gx = roi.x0 + topX;
           const gy = roi.y0 + topY;
           const m = verifyMetrics(rgba, w, gx, gy, tmpl, sz);
-          if (m.contrast < 8.0 || m.achromatic < 0.25) continue;
+          const minCon = topGr >= 0.40 ? 4.0 : 8.0;
+          if (m.contrast < minCon || m.achromatic < 0.25) continue;
 
-          const padR = w - (gx + sz);
-          const padB = h - (gy + sz);
+          const [padX, padY] = cornerPads(w, h, gx, gy, sz, corner);
+          const padAsym = Math.abs(padX - padY);
+          const symPadBonus = padAsym <= 12 ? 0.09 : (padAsym <= 24 ? 0.04 : -0.05);
           const canonBonus = (corner === "bottom-right" && (
-            (Math.abs(padR - 64) <= 22 && Math.abs(padB - 64) <= 22) ||
-            (Math.abs(padR - 96) <= 22 && Math.abs(padB - 96) <= 22) ||
-            (Math.abs(padR - 32) <= 18 && Math.abs(padB - 32) <= 18)
+            (Math.abs(padX - 64) <= 22 && Math.abs(padY - 64) <= 22) ||
+            (Math.abs(padX - 96) <= 22 && Math.abs(padY - 96) <= 22) ||
+            (Math.abs(padX - 32) <= 18 && Math.abs(padY - 32) <= 18)
           )) ? 0.08 : 0;
           const szBonus = (sz === 48 || sz === 96) ? 0.04 : 0;
-          const rawScore = 0.56 * topScore + 0.14 * Math.min(1, m.contrast / 48) + 0.18 * m.achromatic + cBonus + canonBonus + szBonus;
+          let edgePenalty = 0;
+          if (m.ringStd > 48 && padAsym > 18) edgePenalty += 0.14;
+          if (m.alpha > 0.72 && topGr < 0.55 && m.ringStd > 35) edgePenalty += 0.12;
+
+          const conTerm = topGr < 0.40 ? Math.min(1, m.contrast / 48) : Math.max(0.45, Math.min(1, m.contrast / 42));
+          const rawScore = (
+            0.48 * Math.min(1, Math.max(topHp, topGr))
+            + 0.14 * Math.max(0, Math.min(topHp, topGr))
+            + 0.10 * conTerm
+            + 0.18 * m.achromatic
+            + cBonus
+            + symPadBonus
+            + canonBonus
+            + szBonus
+            - edgePenalty
+          );
 
           if (!best || rawScore > best.rawScore) {
             best = { rawScore, corner, x: gx, y: gy, size: sz, polarity: m.polarity, estimatedAlpha: m.alpha, mask: tmpl };
           }
         }
       }
-      if ((!cornerMode || cornerMode === "auto") && ci === 0 && best && best.rawScore >= 0.78) break;
+      if ((!cornerMode || cornerMode === "auto") && ci === 0 && best && best.rawScore >= 0.80) break;
     }
 
     if (!best) {
@@ -704,18 +802,26 @@
         method = "smart-fill";
         applied = true;
       } else {
-        // Exact calibrated Reverse Alpha-Blending + transition rim polish (0.18 mean err on real Gemini!)
+        // Exact calibrated Reverse Alpha-Blending + edge-safe transition rim polish
         const inv = reverseAlphaBlend(data, w, h, det, o.alphaStrength);
-        const rim = buildTransitionRimMask(w, h, det, Math.max(1, o.maskPadding));
-        const polished = diffuseInpaint(inv, w, h, rim, 16);
-        const stats = measureResidual(polished, w, h, det);
-        if (stats.maxDiff > Math.max(28, stats.bgStd * 4.2) && stats.rmse > Math.max(9, stats.bgStd * 2.2)) {
-          const full = buildFullBoxMask(w, h, det, Math.max(4, o.maskPadding + 2));
-          data = diffuseInpaint(data, w, h, full, 36);
-          method = "clean-fill";
-        } else {
-          data = polished;
+        const preStats = measureResidual(inv, w, h, det);
+        if (preStats.bgStd > 28) {
+          // Straddles a sharp artwork edge — skip rim inpaint so dark edges never smear into light backgrounds
+          data = inv;
           method = "hybrid";
+        } else {
+          const rimPad = det.size < 56 ? 1 : Math.max(1, o.maskPadding);
+          const rim = buildTransitionRimMask(w, h, det, rimPad);
+          const polished = diffuseInpaint(inv, w, h, rim, 16);
+          const stats = measureResidual(polished, w, h, det);
+          if (stats.maxDiff > Math.max(28, stats.bgStd * 4.2) && stats.rmse > Math.max(9, stats.bgStd * 2.2)) {
+            const full = buildFullBoxMask(w, h, det, Math.max(4, o.maskPadding + 2));
+            data = diffuseInpaint(data, w, h, full, 36);
+            method = "clean-fill";
+          } else {
+            data = polished;
+            method = "hybrid";
+          }
         }
         applied = true;
       }

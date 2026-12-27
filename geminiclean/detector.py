@@ -2,10 +2,12 @@
 
 Uses the exact symmetrized 96×96 reference alpha map (`assets/gemini_alpha_96.png`,
 with analytic `p=0.63` fallback at 0.95 IoU) plus:
-  - Achromatic / white-overlay check (rejects colored spikes/logos/lens flares)
-  - Canonical Gemini corner padding prior (`pad=32/64/96`)
-  - 4-way symmetry & flat-interior verification
-  - Exact 1-pixel refinement around the peak so reverse alpha-blending never ghosts
+  - Dual-channel search: High-pass luminance NCC + Clipped Signed Vector Gradient NCC
+    (finds BOTH high-contrast sparkles on dark art AND subtle white sparkles on bright
+    cream/white backgrounds or straddling sharp paper/object edges!)
+  - Square-corner padding symmetry prior (`|pad_x - pad_y| <= 14`) matching Gemini's layout
+  - Achromatic / white-overlay saturation check (rejects colored spikes, leaves & flares)
+  - Top-peak neighborhood suppression so dust specks or bright cutouts never hide the sparkle
 """
 
 from __future__ import annotations
@@ -65,12 +67,7 @@ def _load_reference_96() -> Optional[np.ndarray]:
 
 
 def generate_sparkle_mask(size: int, concavity: float = 0.63, softness: float = 0.03) -> np.ndarray:
-    """Return the calibrated Gemini 4-point sparkle alpha mask (float32, 0..1).
-
-    When default parameters are requested and `assets/gemini_alpha_96.png` is present,
-    returns the exact symmetrized Google Gemini reference resized cleanly with INTER_AREA.
-    Otherwise uses the calibrated analytic curve (`|x|^0.63 + |y|^0.63 <= 1.07`, IoU = 0.95).
-    """
+    """Return the calibrated Gemini 4-point sparkle alpha mask (float32, 0..1)."""
     s = max(8, int(size))
     if abs(concavity - 0.63) < 0.01 and abs(softness - 0.03) < 0.01:
         ref = _load_reference_96()
@@ -99,9 +96,32 @@ def _highpass(gray: np.ndarray, ksize: int) -> np.ndarray:
     return gray - blur
 
 
+def _clipped_grad_ncc(roi_gray: np.ndarray, tmpl: np.ndarray, clip_mag: float = 45.0) -> np.ndarray:
+    """Signed vector gradient NCC with magnitude clipping so sharp artwork edges never drown out subtle sparkles."""
+    sz = tmpl.shape[0]
+    gx = cv2.Sobel(roi_gray, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(roi_gray, cv2.CV_32F, 0, 1, ksize=3)
+    gmag = np.sqrt(gx * gx + gy * gy)
+    scale = np.minimum(gmag, clip_mag) / np.maximum(gmag, 1e-6)
+    gxc = gx * scale
+    gyc = gy * scale
+
+    tgx = cv2.Sobel(tmpl, cv2.CV_32F, 1, 0, ksize=3)
+    tgy = cv2.Sobel(tmpl, cv2.CV_32F, 0, 1, ksize=3)
+    tnorm = float(np.sqrt(np.sum(tgx * tgx + tgy * tgy)))
+    if tnorm < 1e-4:
+        return np.zeros((max(1, roi_gray.shape[0] - sz + 1), max(1, roi_gray.shape[1] - sz + 1)), dtype=np.float32)
+
+    dot = cv2.matchTemplate(gxc, tgx, cv2.TM_CCORR) + cv2.matchTemplate(gyc, tgy, cv2.TM_CCORR)
+    ones = np.ones((sz, sz), dtype=np.float32)
+    e_img = cv2.matchTemplate(gxc * gxc + gyc * gyc, ones, cv2.TM_CCORR)
+    denom = np.sqrt(np.maximum(e_img, 1e-3)) * tnorm
+    return np.clip(dot / denom, -1.0, 1.0).astype(np.float32)
+
+
 def _corner_roi(w: int, h: int, corner: str) -> Tuple[int, int, int, int]:
-    rw = int(np.clip(w * 0.28, 160, min(w, 460)))
-    rh = int(np.clip(h * 0.28, 160, min(h, 460)))
+    rw = int(np.clip(w * 0.30, 160, min(w, 460)))
+    rh = int(np.clip(h * 0.30, 160, min(h, 460)))
     if corner == "bottom-right":
         return w - rw, h - rh, w, h
     if corner == "bottom-left":
@@ -122,12 +142,27 @@ def _candidate_sizes(w: int, h: int) -> List[int]:
         sizes.add(48)
     if max_dim >= 1024 or min_dim >= 720:
         sizes.add(96)
-    # Relative scales for resized / cropped images
+    # Fine 4px sweep for phone-resized / cropped images (< 850px min side)
+    if min_dim < 850:
+        for sz in (24, 28, 32, 36, 40, 44, 52, 56, 64):
+            if sz <= min_dim // 3:
+                sizes.add(sz)
+    # Relative scales for arbitrary resolutions
     for frac in (0.032, 0.046, 0.060, 0.075, 0.094):
         sz = int(round(min_dim * frac))
-        if 24 <= sz <= min(160, min_dim // 2):
+        if 22 <= sz <= min(160, min_dim // 2):
             sizes.add(sz)
     return sorted(sizes)
+
+
+def _corner_pads(w: int, h: int, gx: int, gy: int, sz: int, corner: str) -> Tuple[int, int]:
+    if corner == "bottom-right":
+        return w - (gx + sz), h - (gy + sz)
+    if corner == "bottom-left":
+        return gx, h - (gy + sz)
+    if corner == "top-right":
+        return w - (gx + sz), gy
+    return gx, gy
 
 
 def _estimate_alpha_and_polarity(
@@ -142,7 +177,7 @@ def _estimate_alpha_and_polarity(
 
     fg_sel = mask > 0.80
     bg_sel = mask < 0.02
-    if fg_sel.sum() < 10 or bg_sel.sum() < 10:
+    if fg_sel.sum() < 8 or bg_sel.sum() < 8:
         return 0.45, "light"
 
     fg_val = float(np.median(lum[fg_sel]))
@@ -151,29 +186,36 @@ def _estimate_alpha_and_polarity(
 
     if diff >= 0:
         polarity = "light"
-        alpha = diff / max(20.0, 255.0 - bg_val)
+        alpha = diff / max(18.0, 255.0 - bg_val)
     else:
         polarity = "dark"
-        alpha = (-diff) / max(20.0, bg_val)
+        alpha = (-diff) / max(18.0, bg_val)
 
     return float(np.clip(alpha, 0.12, 0.90)), polarity
 
 
-def _verify_sparkle_metrics(rgb_roi: np.ndarray, gray_roi: np.ndarray, lx: int, ly: int, mask: np.ndarray) -> Tuple[float, float, float]:
-    """Return (contrast, symmetry, achromatic_score) — rejects colored spikes, logos & flares."""
+def _verify_sparkle_metrics(
+    rgb_roi: np.ndarray,
+    gray_roi: np.ndarray,
+    lx: int,
+    ly: int,
+    mask: np.ndarray,
+) -> Tuple[float, float, float, float]:
+    """Return (contrast, symmetry, achromatic_score, ring_std)."""
     sz = mask.shape[0]
     gpatch = gray_roi[ly : ly + sz, lx : lx + sz]
     cpatch = rgb_roi[ly : ly + sz, lx : lx + sz].astype(np.float32)
     if gpatch.shape != mask.shape:
-        return 0.0, 0.0, 0.0
+        return 0.0, 0.0, 0.0, 99.0
 
     core = mask > 0.78
     ring = mask < 0.02
     if core.sum() < 8 or ring.sum() < 8:
-        return 0.0, 0.0, 0.0
+        return 0.0, 0.0, 0.0, 99.0
 
     fg_lum = float(np.median(gpatch[core]))
     bg_lum = float(np.median(gpatch[ring]))
+    ring_std = float(np.std(gpatch[ring]))
     contrast = abs(fg_lum - bg_lum)
 
     # 4-way symmetry check
@@ -188,14 +230,11 @@ def _verify_sparkle_metrics(rgb_roi: np.ndarray, gray_roi: np.ndarray, lx: int, 
     )
 
     # Physically exact monochrome overlay check:
-    # A white sparkle blended over ANY color (even bright sunset/rainbow) pushes ALL RGB
-    # channels upward toward 255 (never spikes one channel like orange/blue art).
     fg_rgb = np.median(cpatch[core], axis=0)
     bg_rgb = np.median(cpatch[ring], axis=0)
     delta_rgb = fg_rgb - bg_rgb
     is_light = fg_lum >= bg_lum
     if is_light:
-        # Channels should shift toward 255 without dropping sharply; saturation should not jump
         min_d = float(np.min(delta_rgb))
         sat_fg = float(np.max(fg_rgb) - np.min(fg_rgb)) / max(1.0, float(np.max(fg_rgb)))
         sat_bg = float(np.max(bg_rgb) - np.min(bg_rgb)) / max(1.0, float(np.max(bg_rgb)))
@@ -205,7 +244,22 @@ def _verify_sparkle_metrics(rgb_roi: np.ndarray, gray_roi: np.ndarray, lx: int, 
     else:
         max_d = float(np.max(delta_rgb))
         achromatic = float(np.clip((12.0 - max_d) / 14.0, 0.0, 1.0))
-    return contrast, sym, achromatic
+    return contrast, sym, achromatic, ring_std
+
+
+def _collect_peaks(score_map: np.ndarray, sz: int, pol: str, min_val: float, limit: int = 6) -> List[Tuple[float, int, int, str]]:
+    work = score_map.copy() if pol == "light" else (-score_map.copy())
+    peaks: List[Tuple[float, int, int, str]] = []
+    for _ in range(limit):
+        _, val, _, loc = cv2.minMaxLoc(work)
+        if val < min_val:
+            break
+        lx, ly = loc
+        peaks.append((float(val), lx, ly, pol))
+        x_s0, x_s1 = max(0, lx - sz // 2), min(work.shape[1], lx + sz // 2)
+        y_s0, y_s1 = max(0, ly - sz // 2), min(work.shape[0], ly + sz // 2)
+        work[y_s0:y_s1, x_s0:x_s1] = -1.0
+    return peaks
 
 
 def detect_watermark(
@@ -222,7 +276,7 @@ def detect_watermark(
     gray = (0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]).astype(np.float32)
     corners = ["bottom-right", "bottom-left", "top-right", "top-left"] if corner_mode == "auto" else [corner_mode]
     sizes = _candidate_sizes(w, h)
-    accept_thresh = float(np.clip(0.62 - 0.24 * sensitivity, 0.34, 0.66))
+    accept_thresh = float(np.clip(0.60 - 0.24 * sensitivity, 0.34, 0.64))
 
     templates: Dict[int, np.ndarray] = {sz: generate_sparkle_mask(sz) for sz in sizes}
     best: Optional[Tuple[float, str, int, int, int, str, float]] = None
@@ -243,49 +297,72 @@ def detect_watermark(
             if float(np.std(tmpl_hp)) < 1e-3 or float(np.std(hp)) < 1e-3:
                 continue
 
-            res = cv2.matchTemplate(hp, tmpl_hp, cv2.TM_CCOEFF_NORMED)
+            hp_res = cv2.matchTemplate(hp, tmpl_hp, cv2.TM_CCOEFF_NORMED)
+            gncc_res = _clipped_grad_ncc(roi_gray, tmpl, clip_mag=45.0)
+
+            candidates: List[Tuple[int, int, str]] = []
+            seen: List[Tuple[int, int]] = []
             for pol in ("light", "dark"):
-                work = res.copy() if pol == "light" else (-res.copy())
-                for _peak in range(6):
-                    _, val, _, loc = cv2.minMaxLoc(work)
-                    if val < 0.30:
-                        break
-                    lx, ly = loc
-                    # Suppress this neighborhood so rejected dust/text never hides the real sparkle
-                    x_s0, x_s1 = max(0, lx - sz // 2), min(work.shape[1], lx + sz // 2)
-                    y_s0, y_s1 = max(0, ly - sz // 2), min(work.shape[0], ly + sz // 2)
-                    work[y_s0:y_s1, x_s0:x_s1] = -1.0
-
-                    contrast, sym, achromatic = _verify_sparkle_metrics(roi_rgb, roi_gray, lx, ly, tmpl)
-                    if contrast < 8.0 or achromatic < 0.25:
+                for _v, lx, ly, p in _collect_peaks(hp_res, sz, pol, 0.30, 5) + _collect_peaks(gncc_res, sz, pol, 0.32, 5):
+                    if any(abs(lx - sx) <= 4 and abs(ly - sy) <= 4 for sx, sy in seen):
                         continue
+                    seen.append((lx, ly))
+                    candidates.append((lx, ly, p))
 
-                    gx, gy = x0 + lx, y0 + ly
-                    pad_r = w - (gx + sz)
-                    pad_b = h - (gy + sz)
-                    canon_bonus = 0.0
-                    if corner == "bottom-right" and (
-                        (abs(pad_r - 64) <= 22 and abs(pad_b - 64) <= 22)
-                        or (abs(pad_r - 96) <= 22 and abs(pad_b - 96) <= 22)
-                        or (abs(pad_r - 32) <= 18 and abs(pad_b - 32) <= 18)
-                    ):
-                        canon_bonus = 0.08
-                    canon_sz_bonus = 0.04 if sz in (48, 96) else 0.0
+            for lx, ly, pol in candidates:
+                hp_val = float(hp_res[ly, lx]) if pol == "light" else float(-hp_res[ly, lx])
+                g_val = float(gncc_res[ly, lx]) if pol == "light" else float(-gncc_res[ly, lx])
+                shape_score = max(hp_val, g_val * 1.15)
+                if shape_score < 0.34:
+                    continue
 
-                    raw_score = (
-                        0.50 * float(val)
-                        + 0.14 * min(1.0, contrast / 48.0)
-                        + 0.18 * sym
-                        + 0.18 * achromatic
-                        + corner_bonus
-                        + canon_bonus
-                        + canon_sz_bonus
-                    )
-                    if best is None or raw_score > best[0]:
-                        alpha, est_pol = _estimate_alpha_and_polarity(rgb, gx, gy, tmpl)
-                        best = (raw_score, corner, gx, gy, sz, est_pol or pol, alpha)
+                contrast, sym, achromatic, ring_std = _verify_sparkle_metrics(roi_rgb, roi_gray, lx, ly, tmpl)
+                # Allow low-contrast white sparkles on bright cream/white backgrounds when gradient contour matches strongly
+                min_contrast = 4.0 if g_val >= 0.40 else 8.0
+                if contrast < min_contrast or achromatic < 0.25:
+                    continue
 
-        if corner_mode == "auto" and c_idx == 0 and best is not None and best[0] >= 0.78:
+                gx, gy = x0 + lx, y0 + ly
+                pad_x, pad_y = _corner_pads(w, h, gx, gy, sz, corner)
+                pad_asym = abs(pad_x - pad_y)
+                # Gemini always places corner watermarks near symmetric padding (pad_x ≈ pad_y)
+                sym_pad_bonus = 0.09 if pad_asym <= 12 else (0.04 if pad_asym <= 24 else -0.05)
+
+                canon_bonus = 0.0
+                if corner == "bottom-right" and (
+                    (abs(pad_x - 64) <= 22 and abs(pad_y - 64) <= 22)
+                    or (abs(pad_x - 96) <= 22 and abs(pad_y - 96) <= 22)
+                    or (abs(pad_x - 32) <= 18 and abs(pad_y - 32) <= 18)
+                ):
+                    canon_bonus = 0.08
+                canon_sz_bonus = 0.04 if sz in (48, 96) else 0.0
+
+                # Penalize noisy artwork cutouts (high ring variance + huge contrast + non-corner placement)
+                alpha_est, est_pol = _estimate_alpha_and_polarity(rgb, gx, gy, tmpl)
+                edge_penalty = 0.0
+                if ring_std > 48.0 and pad_asym > 18:
+                    edge_penalty += 0.14
+                if alpha_est > 0.72 and g_val < 0.55 and ring_std > 35.0:
+                    edge_penalty += 0.12
+
+                # Combine dual-channel match cleanly (rewarding agreement between shape & gradient!)
+                con_term = min(1.0, contrast / 48.0) if g_val < 0.40 else max(0.45, min(1.0, contrast / 42.0))
+                raw_score = (
+                    0.46 * min(1.0, max(hp_val, g_val))
+                    + 0.14 * max(0.0, min(hp_val, g_val))
+                    + 0.10 * con_term
+                    + 0.14 * sym
+                    + 0.16 * achromatic
+                    + corner_bonus
+                    + sym_pad_bonus
+                    + canon_bonus
+                    + canon_sz_bonus
+                    - edge_penalty
+                )
+                if best is None or raw_score > best[0]:
+                    best = (raw_score, corner, gx, gy, sz, est_pol or pol, alpha_est)
+
+        if corner_mode == "auto" and c_idx == 0 and best is not None and best[0] >= 0.80:
             break
 
     if best is None:

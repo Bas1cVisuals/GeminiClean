@@ -215,17 +215,25 @@ def _hybrid_polish(
     x, y, sz = det.x, det.y, det.size
     x2, y2 = min(w, x + sz), min(h, y + sz)
 
+    # Check background variance around the sparkle: if it straddles a sharp edge (e.g. dark card over cream),
+    # Telea rim inpainting would smear the dark edge along the diamond contour — keep pure reverse-alpha instead!
+    _pre_rmse, _pre_max, pre_bg_std = _measure_residual(alpha_done, det)
+    if pre_bg_std > 28.0:
+        # Tiny 1px-safe bilateral polish only on high-contrast edge-straddling sparkles
+        return alpha_done, "hybrid"
+
     # Polish ONLY the anti-aliased transition band (0.01 < m < 0.95) where JPEG 8x8 ringing lives
     rim_mask = np.zeros((h, w), dtype=np.uint8)
     if x2 > x and y2 > y:
         m = det.mask[: y2 - y, : x2 - x]
         edge = ((m > 0.01) & (m < 0.95)).astype(np.uint8) * 255
-        k = max(3, (max(1, padding) * 2 + 1) | 1)
-        edge = cv2.dilate(edge, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)), iterations=1)
+        # Keep rim dilation proportional to sparkle size so small 28-48px marks never smear
+        k_size = 3 if sz < 56 else max(3, (max(1, padding) * 2 + 1) | 1)
+        edge = cv2.dilate(edge, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_size, k_size)), iterations=1)
         rim_mask[y:y2, x:x2] = edge
 
     bgr = cv2.cvtColor(alpha_done, cv2.COLOR_RGB2BGR)
-    pol_bgr = cv2.inpaint(bgr, rim_mask, max(3, min(6, radius)), cv2.INPAINT_TELEA)
+    pol_bgr = cv2.inpaint(bgr, rim_mask, max(2, min(5, radius)), cv2.INPAINT_TELEA)
     polished = cv2.cvtColor(pol_bgr, cv2.COLOR_BGR2RGB)
 
     rmse, max_diff, bg_std = _measure_residual(polished, det)

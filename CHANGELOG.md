@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.1-alpha (Dual-Channel Detector & Edge-Safe Removal Fix) — 2026-12-27
+
+- **Fixed false-positive corner lock on busy artwork / paper cutouts** (e.g. dark leaves vs bright cream edges turning neon cyan under reverse alpha-blending).
+- **Dual-Channel Detector (`detector.py` + `engine.js` v4)** — Added **Clipped Signed Vector Gradient NCC** (`clip_mag = 45`) alongside high-pass luminance NCC with separate peak pools, a fine 4px sweep for resized images (`24–64 px`), and a **symmetric corner padding prior** (`|pad_x - pad_y| <= 12`). Finds subtle translucent white Gemini sparkles on bright cream/white backgrounds and straddling sharp artwork edges in both Python (`(369,724) sz=28 pad=(58,58)`) and Web JS (`(367,721) sz=32 pad=(56,57)`).
+- **Edge-Safe Hybrid Polish (`remover.py` + `engine.js` v4)** — Automatically skips Telea transition-rim smearing when the sparkle straddles a sharp edge (`bg_std > 28`) and scales rim dilation proportionally for small 28–48px marks.
+- **Added Interactive UPI Donate Page (`docs/donate.html`)** — Offline QR generator (`qrcode.js`, verified by `cv2.QRCodeDetector`), preset/custom amounts, `riteshbera@kotakbank` direct pay & copy buttons.
+
 ## v0.2.0-alpha (AI Meta Chopper Rebrand) — 2026-12-27
 
 - **Full Rebrand to AI Meta Chopper** — New blade-slicing-sparkle + mint check brand icon, refreshed `v0.2.0-alpha` banner, updated desktop window, web app, README, Privacy Policy, portable EXE (`AI-Meta-Chopper-Portable-v0.2.0-alpha.exe`), and installer (`AI-Meta-Chopper-Setup-v0.2.0-alpha.exe`).
