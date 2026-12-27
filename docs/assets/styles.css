@@ -175,8 +175,76 @@ footer { border-top: 1px solid #1d222e; padding: 28px 0 36px; color: var(--dim);
 .foot-links { display: flex; flex-wrap: wrap; gap: 16px; }
 .foot-links a { color: var(--muted); }
 
+/* Donate Page */
+.donate-wrap { max-width: 980px; padding: 28px 22px 64px; }
+.crumbs { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 22px; }
+.crumbs a { color: var(--muted); }
+.crumbs strong { color: var(--txt); font-weight: 600; }
+.donate-hero { text-align: center; max-width: 620px; margin: 0 auto 30px; }
+.donate-hero h1 { font-size: clamp(30px, 5vw, 44px); margin: 0 0 10px; letter-spacing: -0.03em; }
+.donate-hero p { margin: 0; font-size: 15px; color: var(--muted); }
+.grad-pink { background: linear-gradient(90deg, #7f86f7, #a66ef2, #f06cb7); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+.donate-grid { display: grid; grid-template-columns: 1.25fr 0.92fr; gap: 20px; align-items: start; }
+.donate-card { background: var(--card); border: 1px solid var(--bd); border-radius: 18px; padding: 24px; box-shadow: 0 20px 52px rgba(0,0,0,.32); }
+.donate-card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+.upi-badge-ico { width: 42px; height: 42px; border-radius: 12px; background: rgba(56,211,153,.13); border: 1px solid rgba(56,211,153,.3); display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+.donate-card-head h2 { margin: 0; font-size: 18px; }
+.donate-card-head p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+
+.donate-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--muted); margin-bottom: 10px; }
+.amt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-bottom: 12px; }
+.amt-btn { padding: 11px 10px; border-radius: 10px; border: 1px solid var(--bd2); background: var(--surf); color: var(--txt); font-size: 14px; font-weight: 700; cursor: pointer; transition: all .15s ease; }
+.amt-btn:hover { border-color: var(--accent); background: var(--elev); }
+.amt-btn.active { background: #6e75f0; border-color: #8b91fa; color: #fff; box-shadow: 0 6px 20px rgba(110,117,240,.34); }
+
+.custom-amt { display: flex; align-items: center; gap: 10px; background: #10131a; border: 1px solid var(--bd2); border-radius: 10px; padding: 11px 14px; margin-bottom: 18px; }
+.custom-amt:focus-within { border-color: var(--accent); }
+.custom-amt span { color: var(--muted); font-size: 15px; font-weight: 700; }
+.custom-amt input { flex: 1; background: transparent; border: none; outline: none; color: var(--txt); font-size: 14.5px; width: 100%; }
+.custom-amt input::placeholder { color: var(--dim); }
+
+.big-amt-wrap { display: flex; justify-content: center; margin-bottom: 18px; }
+.big-amt { min-width: 156px; text-align: center; padding: 14px 26px; border-radius: 14px; background: #222638; border: 1px solid #303752; font-size: 32px; font-weight: 800; letter-spacing: -0.02em; color: #cfd6f8; }
+
+.upi-meta { background: #12151e; border: 1px solid var(--bd); border-radius: 11px; padding: 12px 14px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.upi-meta-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); }
+.upi-meta-row strong { color: var(--txt); font-family: "Cascadia Code", Consolas, monospace; font-size: 12.5px; }
+.upi-meta-row.muted-row strong { font-family: inherit; font-weight: 600; }
+.copy-link { display: inline-flex; align-items: center; gap: 5px; background: transparent; border: none; color: #9096fb; font-size: 12.5px; font-weight: 600; cursor: pointer; padding: 2px 4px; border-radius: 6px; }
+.copy-link:hover { background: rgba(124,130,240,.14); }
+
+.btn-pay-upi { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; padding: 14px 18px; border-radius: 12px; font-size: 15px; font-weight: 700; color: #fff; text-decoration: none; background: linear-gradient(90deg, #6e75f0, #9d68f0, #ef66b4); box-shadow: 0 10px 28px rgba(139,106,240,.28); transition: transform .14s ease, filter .14s ease; margin-bottom: 10px; }
+.btn-pay-upi:hover { transform: translateY(-1px); filter: brightness(1.06); text-decoration: none; }
+
+.btn-toggle-qr { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 11px 14px; border-radius: 11px; border: 1px solid var(--bd2); background: var(--surf); color: #9ea8c4; font-size: 13px; font-weight: 600; cursor: pointer; }
+.btn-toggle-qr:hover { background: var(--elev); color: var(--txt); }
+
+.qr-panel { margin-top: 12px; padding: 18px; border-radius: 14px; border: 1px solid var(--bd); background: #10131a; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.qr-panel[hidden] { display: none; }
+.qr-frame { background: #fff; padding: 8px; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.45); line-height: 0; }
+.qr-frame canvas { width: 224px; height: 224px; display: block; image-rendering: pixelated; }
+.qr-caption { font-size: 12px; color: var(--muted); text-align: center; }
+
+.donate-side { display: flex; flex-direction: column; gap: 16px; }
+.info-card { background: var(--card); border: 1px solid var(--bd); border-radius: 16px; padding: 20px; }
+.info-card h3 { margin: 0 0 14px; font-size: 16px; }
+.card-tint { background: linear-gradient(135deg, rgba(124,130,240,.1), rgba(219,97,162,.05)); border-color: rgba(124,130,240,.28); }
+.card-tint h3 { margin-bottom: 8px; color: #c7cbfd; }
+.tint-p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.55; }
+.impact-item { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.impact-item:last-child { margin-bottom: 0; }
+.impact-item strong { display: block; font-size: 13.5px; color: var(--txt); margin-bottom: 2px; }
+.impact-item p { margin: 0; font-size: 12px; color: var(--muted); }
+.imp-ico { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex: 0 0 auto; }
+.ico-blue { background: rgba(79,138,247,.16); }
+.ico-sky { background: rgba(79,179,224,.16); }
+.ico-violet { background: rgba(157,104,240,.16); }
+.ico-amber { background: rgba(217,163,78,.16); }
+
 @media (max-width: 980px) {
   .studio-grid { grid-template-columns: 1fr; }
+  .donate-grid { grid-template-columns: 1fr; }
   .shot-grid, .grid-3 { grid-template-columns: 1fr 1fr; }
   .nav-links { display: none; }
 }

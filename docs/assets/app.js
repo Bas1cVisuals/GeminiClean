@@ -632,6 +632,8 @@
       info.querySelector(".upi-id").textContent = upiId;
       const acts = document.createElement("div");
       acts.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;";
+      const donateBtn = document.createElement("a");
+      donateBtn.href = "donate.html"; donateBtn.className = "btn btn-sm btn-primary"; donateBtn.textContent = "QR & Amounts →";
       const openBtn = document.createElement("a");
       openBtn.href = link; openBtn.className = "btn btn-sm btn-ok"; openBtn.textContent = "Pay via UPI App";
       const copyBtn = document.createElement("button");
@@ -639,7 +641,7 @@
       copyBtn.addEventListener("click", () => {
         navigator.clipboard?.writeText(upiId).then(() => toast("UPI ID copied!")).catch(() => toast(upiId));
       });
-      acts.append(openBtn, copyBtn);
+      acts.append(donateBtn, openBtn, copyBtn);
       upiSlot.append(info, acts);
     } else {
       upiSlot.innerHTML = `<div class="upi-note"><strong style="color:#82ccf0;">UPI Support (India):</strong> Coming soon — owner can add a real UPI ID in <code>docs/assets/ads-config.js</code> (<code>support.upiId</code>) to enable one-click GPay / PhonePe / Paytm links.</div>`;

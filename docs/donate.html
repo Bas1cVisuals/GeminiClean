@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Donate — Support AI Meta Chopper &amp; BAS1C VISUALS</title>
+  <meta name="description" content="Support AI Meta Chopper via instant UPI (India), QR code, Patreon, or GitHub Sponsors. 100% free, offline, and open source." />
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
+  <link rel="stylesheet" href="assets/styles.css?v=6" />
+</head>
+<body>
+  <div class="glow"></div>
+  <header>
+    <div class="wrap nav">
+      <a href="./" class="brand">
+        <img src="assets/icon.svg" alt="AI Meta Chopper" />
+        <span>AI Meta Chopper</span>
+        <span class="ver">v0.2.0-alpha</span>
+      </a>
+      <nav class="nav-links" aria-label="Sections">
+        <a href="./#tool">Web Chopper</a>
+        <a href="./#desktop">Windows App</a>
+        <a href="./#roadmap">Roadmap</a>
+        <a href="./#faq">FAQ</a>
+      </nav>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <a href="./" class="btn btn-sm">← Back to App</a>
+        <a href="https://github.com/Bas1cVisuals/GeminiClean" target="_blank" rel="noopener noreferrer" class="btn btn-sm">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap donate-wrap">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <a href="./">Home</a>
+      <span>›</span>
+      <strong>Donate</strong>
+    </nav>
+
+    <div class="donate-hero">
+      <h1>Support this <span class="grad-pink">project</span> <span aria-hidden="true">☕</span></h1>
+      <p>This tool is 100% free, private, and open source. If it saved you time, a small UPI donation helps keep it alive and fund the upcoming Video &amp; GIF build.</p>
+    </div>
+
+    <div class="donate-grid">
+      <!-- Left: Interactive UPI Donate Card -->
+      <section class="donate-card" aria-label="Donate via UPI">
+        <div class="donate-card-head">
+          <div class="upi-badge-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#38d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20.5s-7.5-4.7-9.2-9.2A5.3 5.3 0 0 1 12 6.2a5.3 5.3 0 0 1 9.2 5.1c-1.7 4.5-9.2 9.2-9.2 9.2Z"/>
+            </svg>
+          </div>
+          <div>
+            <h2>Donate via UPI</h2>
+            <p>Instant &amp; secure — works with any UPI app in India</p>
+          </div>
+        </div>
+
+        <div class="donate-label">CHOOSE AN AMOUNT</div>
+        <div class="amt-grid" id="amtGrid">
+          <button type="button" class="amt-btn" data-amt="10">₹10</button>
+          <button type="button" class="amt-btn" data-amt="50">₹50</button>
+          <button type="button" class="amt-btn active" data-amt="100">₹100</button>
+          <button type="button" class="amt-btn" data-amt="250">₹250</button>
+          <button type="button" class="amt-btn" data-amt="500">₹500</button>
+          <button type="button" class="amt-btn" data-amt="1000">₹1000</button>
+        </div>
+
+        <label class="custom-amt" for="customAmt">
+          <span>₹</span>
+          <input type="number" id="customAmt" min="1" max="100000" step="1" inputmode="numeric" placeholder="Or enter a custom amount" />
+        </label>
+
+        <div class="big-amt-wrap">
+          <div class="big-amt" id="bigAmt">₹100</div>
+        </div>
+
+        <div class="upi-meta">
+          <div class="upi-meta-row">
+            <span>UPI ID: <strong id="upiIdVal">riteshbera@kotakbank</strong></span>
+            <button type="button" class="copy-link" id="btnCopyUpi">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span id="copyLbl">Copy</span>
+            </button>
+          </div>
+          <div class="upi-meta-row muted-row">
+            <span>Name: <strong id="upiNameVal">Ritesh Bera</strong></span>
+          </div>
+        </div>
+
+        <a id="btnOpenUpi" href="upi://pay?pa=riteshbera@kotakbank&amp;pn=Ritesh%20Bera&amp;am=100&amp;cu=INR&amp;tn=Support%20AI%20Meta%20Chopper" class="btn-pay-upi">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg>
+          <span>Open UPI App &amp; Pay</span>
+        </a>
+
+        <button type="button" class="btn-toggle-qr" id="btnToggleQr" aria-expanded="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3M14 20h7"/></svg>
+          <span id="qrToggleLbl">Hide QR Code</span>
+        </button>
+
+        <div class="qr-panel" id="qrPanel">
+          <div class="qr-frame">
+            <canvas id="upiQrCanvas" width="248" height="248" aria-label="UPI payment QR code"></canvas>
+          </div>
+          <div class="qr-caption" id="qrCaption">Scan ₹100 with GPay, PhonePe, Paytm, Kotak or any UPI app</div>
+          <button type="button" class="btn btn-sm" id="btnDownloadQr">⬇ Save QR as PNG</button>
+        </div>
+      </section>
+
+      <!-- Right: Impact + Transparency + International -->
+      <aside class="donate-side">
+        <div class="info-card">
+          <h3>Where your donation goes</h3>
+          <div class="impact-item">
+            <div class="imp-ico ico-blue" aria-hidden="true">🌐</div>
+            <div>
+              <strong>Domain &amp; hosting</strong>
+              <p>Keeps <code>bas1cvisuals.online</code> &amp; free browser tools online for everyone.</p>
+            </div>
+          </div>
+          <div class="impact-item">
+            <div class="imp-ico ico-sky" aria-hidden="true">🎬</div>
+            <div>
+              <strong>Video &amp; GIF Chopper (v0.3)</strong>
+              <p>Funds frame-by-frame MP4, WEBM, MOV &amp; GIF watermark &amp; metadata cleaning.</p>
+            </div>
+          </div>
+          <div class="impact-item">
+            <div class="imp-ico ico-violet" aria-hidden="true">🔧</div>
+            <div>
+              <strong>New free open-source tools</strong>
+              <p>Supports OmniGrab, GPUPress Studio, Bloom Studio &amp; upcoming creator utilities.</p>
+            </div>
+          </div>
+          <div class="impact-item">
+            <div class="imp-ico ico-amber" aria-hidden="true">☕</div>
+            <div>
+              <strong>A chai or meal</strong>
+              <p>Sometimes, it simply buys the developer a chai during late-night builds.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="info-card card-tint">
+          <h3>♥ Every rupee counts</h3>
+          <p class="tint-p">No file uploads, no tracking of your images, and no paywalls. Donations are completely optional — AI Meta Chopper stays free and offline either way.</p>
+        </div>
+
+        <div class="info-card">
+          <h3>Outside India?</h3>
+          <p class="tint-p" style="margin-bottom:12px;">Support globally via Patreon or GitHub Sponsors.</p>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <a id="lnkPatreon" href="https://www.patreon.com/RiteshBera" target="_blank" rel="noopener noreferrer" class="btn btn-sponsor">♥ Support on Patreon</a>
+            <a id="lnkSponsors" href="https://github.com/sponsors/Bas1cVisuals" target="_blank" rel="noopener noreferrer" class="btn">GitHub Sponsors (@Bas1cVisuals)</a>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap foot">
+      <span>© 2026 AI Meta Chopper · BAS1C VISUALS · MIT License</span>
+      <div class="foot-links">
+        <a href="./">Home</a>
+        <a href="https://bas1cvisuals.online/apps">All Apps</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="https://github.com/Bas1cVisuals/GeminiClean" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="assets/ads-config.js?v=6"></script>
+  <script src="assets/qrcode.js?v=1"></script>
+  <script>
+    (function () {
+      "use strict";
+      const cfg = (window.GEMINICLEAN_ADS && window.GEMINICLEAN_ADS.support) || {};
+      const upiId = (cfg.upiId || "riteshbera@kotakbank").trim();
+      const upiName = (cfg.upiName || "Ritesh Bera").replace(/\s*\([^)]*\)\s*/g, "").trim() || "Ritesh Bera";
+      let amount = 100;
+      let qrVisible = true;
+
+      const $ = (id) => document.getElementById(id);
+      $("upiIdVal").textContent = upiId;
+      $("upiNameVal").textContent = upiName;
+      if (cfg.patreon) $("lnkPatreon").href = cfg.patreon;
+      if (cfg.githubSponsors) $("lnkSponsors").href = cfg.githubSponsors;
+
+      function toast(msg) {
+        const t = $("toast");
+        t.textContent = msg;
+        t.classList.add("show");
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => t.classList.remove("show"), 2200);
+      }
+
+      function buildUpiUri(amt) {
+        const parts = [
+          "pa=" + upiId,
+          "pn=" + encodeURIComponent(upiName),
+          "cu=INR",
+          "tn=" + encodeURIComponent("Support AI Meta Chopper"),
+        ];
+        if (amt && amt > 0) parts.splice(2, 0, "am=" + encodeURIComponent(String(amt)));
+        return "upi://pay?" + parts.join("&");
+      }
+
+      function renderQr(uri) {
+        const qr = window.qrcode(0, "M");
+        qr.addData(uri);
+        qr.make();
+        const count = qr.getModuleCount();
+        const quiet = 4;
+        const total = count + quiet * 2;
+        const cv = $("upiQrCanvas");
+        const size = 256;
+        const scale = Math.floor(size / total);
+        const dim = total * scale;
+        cv.width = dim;
+        cv.height = dim;
+        const ctx = cv.getContext("2d");
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(0, 0, dim, dim);
+        ctx.fillStyle = "#11131A";
+        for (let r = 0; r < count; r++) {
+          for (let c = 0; c < count; c++) {
+            if (qr.isDark(r, c)) {
+              ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+            }
+          }
+        }
+      }
+
+      function sync() {
+        const validAmt = Number.isFinite(amount) && amount >= 1 ? Math.round(amount) : 0;
+        const uri = buildUpiUri(validAmt);
+        $("bigAmt").textContent = validAmt > 0 ? `₹${validAmt}` : "Any ₹";
+        $("btnOpenUpi").href = uri;
+        $("qrCaption").textContent = validAmt > 0
+          ? `Scan ₹${validAmt} with GPay, PhonePe, Paytm, Kotak or any UPI app`
+          : `Scan with GPay, PhonePe, Paytm, Kotak or any UPI app`;
+        document.querySelectorAll(".amt-btn").forEach((b) => {
+          b.classList.toggle("active", Number(b.dataset.amt) === validAmt);
+        });
+        renderQr(uri);
+      }
+
+      document.querySelectorAll(".amt-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          amount = Number(btn.dataset.amt);
+          $("customAmt").value = "";
+          sync();
+        });
+      });
+
+      $("customAmt").addEventListener("input", (e) => {
+        const v = Number(e.target.value);
+        amount = Number.isFinite(v) && v >= 1 ? Math.min(100000, Math.round(v)) : 0;
+        sync();
+      });
+
+      $("btnCopyUpi").addEventListener("click", () => {
+        navigator.clipboard?.writeText(upiId).then(() => {
+          $("copyLbl").textContent = "Copied!";
+          toast(`Copied ${upiId}`);
+          setTimeout(() => { $("copyLbl").textContent = "Copy"; }, 1800);
+        }).catch(() => toast(upiId));
+      });
+
+      $("btnToggleQr").addEventListener("click", () => {
+        qrVisible = !qrVisible;
+        $("qrPanel").hidden = !qrVisible;
+        $("btnToggleQr").setAttribute("aria-expanded", String(qrVisible));
+        $("qrToggleLbl").textContent = qrVisible ? "Hide QR Code" : "Show QR Code";
+      });
+
+      $("btnDownloadQr").addEventListener("click", () => {
+        const cv = $("upiQrCanvas");
+        cv.toBlob((blob) => {
+          if (!blob) return;
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `AIMetaChopper-UPI-${amount > 0 ? amount + "INR" : "QR"}.png`;
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 2000);
+          toast("Saved UPI QR code");
+        }, "image/png");
+      });
+
+      sync();
+    })();
+  </script>
+</body>
+</html>
