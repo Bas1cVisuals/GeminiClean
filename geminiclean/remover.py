@@ -59,13 +59,9 @@ def _reverse_alpha_blend(
     recovered = (patch - alpha * logo_color) / denom
     recovered = np.clip(recovered, 0.0, 255.0)
 
-    # Blend smoothly only where sparkle mask > 0 with subtle grain-preserving breather edge
-    blend_w = np.clip(mask * 1.15, 0.0, 1.0)
-    if sz >= 24:
-        # Soft feather on outermost 1px rim avoids razor-cut halo on bright/JPEG/AVIF images
-        blend_w = 0.82 * blend_w + 0.18 * cv2.GaussianBlur(blend_w, (3, 3), 0)
-    blend_w3 = blend_w[:, :, None]
-    out[y:y2, x:x2] = np.clip(recovered * blend_w3 + patch * (1.0 - blend_w3), 0.0, 255.0).astype(np.uint8)
+    # Blend smoothly only where sparkle mask > 0 (full 1.0 weight along outer rim avoids bright hairlines)
+    blend_w = np.clip(mask * 1.15, 0.0, 1.0)[:, :, None]
+    out[y:y2, x:x2] = np.clip(recovered * blend_w + patch * (1.0 - blend_w), 0.0, 255.0).astype(np.uint8)
     return out
 
 
@@ -219,25 +215,27 @@ def _hybrid_polish(
     x, y, sz = det.x, det.y, det.size
     x2, y2 = min(w, x + sz), min(h, y + sz)
 
-    # Check background variance around the sparkle: if it straddles a sharp edge (e.g. dark card over cream),
-    # Telea rim inpainting would smear the dark edge along the diamond contour — keep pure reverse-alpha instead!
+    # Polish ONLY the anti-aliased transition band (0.04 < m < 0.82) where JPEG 8x8 ringing lives.
+    # For busy/edge-straddling backgrounds (pre_bg_std > 28) or compact marks (< 56px), keep the rim
+    # razor-thin (zero dilation, radius=2) so edges stay sharp while 1px hairlines disappear cleanly!
     _pre_rmse, _pre_max, pre_bg_std = _measure_residual(alpha_done, det)
-    if pre_bg_std > 28.0:
-        # Tiny 1px-safe bilateral polish only on high-contrast edge-straddling sparkles
-        return alpha_done, "hybrid"
-
-    # Polish ONLY the anti-aliased transition band (0.01 < m < 0.95) where JPEG 8x8 ringing lives
     rim_mask = np.zeros((h, w), dtype=np.uint8)
     if x2 > x and y2 > y:
         m = det.mask[: y2 - y, : x2 - x]
-        edge = ((m > 0.01) & (m < 0.95)).astype(np.uint8) * 255
-        # Keep rim dilation proportional to sparkle size so small 28-48px marks never smear
-        k_size = 3 if sz < 56 else max(3, (max(1, padding) * 2 + 1) | 1)
-        edge = cv2.dilate(edge, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_size, k_size)), iterations=1)
+        if pre_bg_std > 28.0:
+            edge = ((m > 0.04) & (m < 0.78)).astype(np.uint8) * 255
+            inp_r = 2
+        else:
+            edge = ((m > 0.01) & (m < 0.95)).astype(np.uint8) * 255
+            k_size = max(3, (max(1, padding) * 2 + 1) | 1)
+            edge = cv2.dilate(edge, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_size, k_size)), iterations=1)
+            inp_r = max(2, min(5, radius))
         rim_mask[y:y2, x:x2] = edge
+    else:
+        inp_r = 2
 
     bgr = cv2.cvtColor(alpha_done, cv2.COLOR_RGB2BGR)
-    pol_bgr = cv2.inpaint(bgr, rim_mask, max(2, min(5, radius)), cv2.INPAINT_TELEA)
+    pol_bgr = cv2.inpaint(bgr, rim_mask, inp_r, cv2.INPAINT_TELEA)
     polished = cv2.cvtColor(pol_bgr, cv2.COLOR_BGR2RGB)
 
     rmse, max_diff, bg_std = _measure_residual(polished, det)

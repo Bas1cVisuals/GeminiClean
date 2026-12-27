@@ -394,6 +394,33 @@ def detect_watermark(
         return DetectionResult(False, 0.0, fx, fy, sz, "bottom-right", "light", 0.45, generate_sparkle_mask(sz))
 
     raw_score, corner, gx, gy, sz, pol, alpha = best
+    tmpl = templates[sz]
+
+    # Exact 1px alignment snap: pick the (dx, dy) in {-1, 0, +1} whose tentative reverse-alpha
+    # inversion produces the lowest gradient energy along the sparkle transition rim (eliminates 1px ghost!).
+    if pol == "light" and 1 <= gx and 1 <= gy and gx + sz + 1 <= w and gy + sz + 1 <= h:
+        rim_sel = (tmpl > 0.04) & (tmpl < 0.85)
+        if int(rim_sel.sum()) >= 12:
+            best_xy = (gx, gy)
+            best_e = float("inf")
+            al = np.clip(tmpl * alpha, 0.0, 0.90)
+            denom = np.maximum(1.0 - al, 0.10)
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    p = gray[gy + dy : gy + dy + sz, gx + dx : gx + dx + sz]
+                    inv = np.clip((p - al * 255.0) / denom, 0.0, 255.0)
+                    ix = cv2.Sobel(inv, cv2.CV_32F, 1, 0, ksize=3)
+                    iy = cv2.Sobel(inv, cv2.CV_32F, 0, 1, ksize=3)
+                    e = float(np.mean(ix[rim_sel] ** 2 + iy[rim_sel] ** 2))
+                    # Slight tie-break favoring original peak
+                    if dx == 0 and dy == 0:
+                        e *= 0.985
+                    if e < best_e:
+                        best_e = e
+                        best_xy = (gx + dx, gy + dy)
+            gx, gy = best_xy
+            alpha, pol = _estimate_alpha_and_polarity(rgb, gx, gy, tmpl)
+
     score = float(np.clip(raw_score, 0.0, 0.99))
     return DetectionResult(
         found=score >= accept_thresh,
@@ -404,5 +431,5 @@ def detect_watermark(
         corner=corner,
         polarity=pol,
         estimated_alpha=alpha,
-        mask=templates[sz],
+        mask=tmpl,
     )

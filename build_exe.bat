@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 
-set VER=0.2.2-alpha
+set VER=0.2.3-alpha
 echo Building AI Meta Chopper v%VER% ...
 
 python -m PyInstaller ^

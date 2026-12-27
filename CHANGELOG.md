@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.3-alpha (6/6 Real Gemini Benchmark & 1px Rim Snap) — 2026-12-27
+
+- **1px Rim-Energy Alignment Snap (`detector.py`)** — Fine-tunes detected `(x, y)` in `{-1, 0, +1}` to minimize inverted-patch rim gradient energy without needing any clean reference.
+- **Crisp Full-Weight Inversion + Adaptive Rim Polish (`remover.py`)** — Restores full `1.0` mask edge weight (eliminating faint bright hairlines) and applies razor-thin un-dilated `0.04 < m < 0.78` Telea polish on noisy/edge-straddling textures (`FLASHLIGHT`, `KARMA_BHAGYA`, `MANDIR`) while keeping full `3×3` polish on clean smooth backgrounds (`BAS1C_BANNER` **`meanErr 1.17`**, **`max 16`**; `BOOM_WARS_2K` **`meanErr 0.12`**, **`max 3`**).
+- **Web JS Parity (`engine.js` v9)** — Added 4-way symmetry scoring, canonical `48px`/`96px` size weighting, and bottom-right tie-break (`KARMA_BHAGYA` `(1232,623) sz=48`, `MANDIR` `(1013,1890)`, `BAS1C_BANNER` `(1648,448) sz=48 conf=0.990`).
+
 ## v0.2.2-alpha (Support Popup, LSQ Alpha & Multi-Format Pack) — 2026-12-27
 
 - **Royal-Purple Floating Support Popup Card (Web + Desktop)** — Coffee-cup card matching modern creator utilities with coral **Support on Patreon**, emerald **Donate via UPI (India)** (linking directly to `donate.html` QR page), inline `riteshbera@kotakbank` copy pill, and non-intrusive **"No thanks"** dismiss (once per session after first save or 16s on web).

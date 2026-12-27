@@ -520,7 +520,7 @@
         roiGray.set(gray.subarray((roi.y0 + y) * w + roi.x0, (roi.y0 + y) * w + roi.x1), y * rw);
       }
       const roiGrad = computeClippedGrad(roiGray, rw, rh, 45);
-      const cBonus = corner === "bottom-right" ? 0.06 : 0;
+      const cBonus = corner === "bottom-right" ? 0.10 : 0;
 
       for (const sz of sizes) {
         if (sz >= rw - 4 || sz >= rh - 4) continue;
@@ -590,17 +590,38 @@
             (Math.abs(padX - 96) <= 22 && Math.abs(padY - 96) <= 22) ||
             (Math.abs(padX - 32) <= 18 && Math.abs(padY - 32) <= 18)
           )) ? 0.08 : 0;
-          const szBonus = (sz === 48 || sz === 96) ? 0.04 : 0;
+          const szBonus = sz === 48 ? 0.05 : (sz === 96 && Math.min(w, h) >= 1200 ? 0.05 : ((sz < 32 && Math.min(w, h) >= 600) ? -0.10 : 0));
           let edgePenalty = 0;
           if (m.ringStd > 48 && padAsym > 18) edgePenalty += 0.14;
           if (m.alpha > 0.72 && topGr < 0.55 && m.ringStd > 35) edgePenalty += 0.12;
 
+          // Compute 4-way symmetry inside patch (rejects pebbles/leaves on noisy textures like gravel)
+          let sym = 0.5;
+          {
+            const bL = m.ringStd >= 0 ? (function () {
+              let s = 0, n = 0;
+              for (let j = 0; j < sz; j += 2) for (let i = 0; i < sz; i += 2) {
+                if (tmpl[j * sz + i] < 0.02) { s += gray[(gy + j) * w + (gx + i)]; n++; }
+              }
+              return n ? s / n : 128;
+            })() : 128;
+            let sh = 0, sv = 0, dn = 1e-6;
+            for (let j = 0; j < sz; j += 2) for (let i = 0; i < sz; i += 2) {
+              const p = gray[(gy + j) * w + (gx + i)] - bL;
+              const ph = gray[(gy + j) * w + (gx + sz - 1 - i)] - bL;
+              const pv = gray[(gy + sz - 1 - j) * w + (gx + i)] - bL;
+              sh += p * ph; sv += p * pv; dn += p * p;
+            }
+            sym = Math.max(0, 0.5 * (sh / dn + sv / dn));
+          }
+
           const conTerm = topGr < 0.40 ? Math.min(1, m.contrast / 48) : Math.max(0.45, Math.min(1, m.contrast / 42));
           const rawScore = (
-            0.48 * Math.min(1, Math.max(topHp, topGr))
+            0.46 * Math.min(1, Math.max(topHp, topGr))
             + 0.14 * Math.max(0, Math.min(topHp, topGr))
             + 0.10 * conTerm
-            + 0.18 * m.achromatic
+            + 0.14 * sym
+            + 0.16 * m.achromatic
             + cBonus
             + symPadBonus
             + canonBonus
